@@ -1,0 +1,128 @@
+// Distances are in viewport heights, +Y points down, light enters from +X.
+struct RoomView {
+    float2 p;      // parallax-free wall
+    float pan, zoom, aa, span;
+};
+static RoomView roomView(float2 uv,constant Frame &f) {
+    RoomView r;
+    float aspect=max(.22,f.world.w), side=f.headUp.w<0.?-1.:1.;
+    r.span=min(aspect,1.16);
+    r.pan=.82*tanh(f.keyPosition.w*side*1.22);
+    r.zoom=clamp(f.camera.x-1.,-.54,1.);
+    r.p=float2((uv.x-.5)*aspect*side,uv.y);
+    float pixel=max(1./max(96.,f.bounceColor.w),.0007);
+    r.aa=pixel+.0034*saturate(f.surfaceOptions.x)*(.88-.27*r.zoom);
+    return r;
+}
+static float2 roomPlane(RoomView r,float depth) {
+    return r.p+depth*(float2(r.pan,.068*r.pan)+r.zoom*(r.p-float2(0.,.43)));
+}
+
+// One dark wall behind her, with the light of a window on it. Display values
+// from top to bottom, to be tuned by eye.
+static float3 plainBackdrop(float2 uv,float3 top,float3 foot) {
+    float y=uv.y*uv.y*(3.-2.*uv.y);
+    float3 s=mix(top,foot,y)/255.;
+    return s*(s*(s*.305306011+.682171111)+.012522878);
+}
+// One window with its blind half open, thrown on to the wall from beyond the
+// edge of the frame. A single finite patch: `across` runs 0 to 1 from the side
+// near the light to the far side, `down` runs 0 to 1 from its top to its foot.
+// It grows and loses focus as it travels, and melts into bare wall all round.
+static float windowPatch(float2 uv,constant Frame &f,float softness) {
+    RoomView r=roomView(uv,f);
+    float2 wall=roomPlane(r,.034);
+    float wide=mix(1.,r.span/.46,.60);
+    float across=(.222*wide-wall.x)/(.375*wide), far=saturate(across);
+    float top=.176+.040*across, foot=.452+.072*across;
+    float down=(wall.y-top)/(foot-top);
+    // Slats: near level, and softer with every step away from the window.
+    float slat=down*10.+.5, wave=abs(fract(slat)-.5)*2.;
+    float penumbra=mix(.34,.62,smoothstep(0.,.85,far))+softness;
+    float lit=1.-smoothstep(.50-penumbra,.50+penumbra,wave);
+    lit=mix(.34,1.,lit);
+    // Two ladder cords, barely there.
+    float near=(across-.235)/.0068, other=(across-.800)/.0130;
+    lit*=1.-.30*exp2(-near*near)-.16*exp2(-other*other);
+    // The outline of the window itself, with no edge anyone could point at.
+    float blurX=mix(.07,.30,far), blurY=mix(.060,.170,far)+.4*softness;
+    float shape=smoothstep(-.06,.11,across)*(1.-smoothstep(1.-blurX*1.6,1.04,across));
+    shape*=smoothstep(-blurY,blurY,down)*(1.-smoothstep(1.-blurY*1.5,1.+blurY*1.5,down));
+    float2 centre=float2((across-.20)*.92,(down-.44)*.80);
+    return shape*lit*exp2(-2.3*dot(centre,centre));
+}
+static float3 goldenBackdrop(float2 uv,constant Frame &f,float night) {
+    float3 wall=plainBackdrop(uv,mix(float3(58.,51.,47.),float3(40.,35.,32.),night),mix(float3(28.,25.,23.),float3(17.,15.,14.),night));
+    return wall+mix(float3(.166,.091,.039),float3(.118,.060,.024),night)*windowPatch(uv,f,0.);
+}
+static float3 blueBackdrop(float2 uv,constant Frame &f,float night) {
+    float3 wall=plainBackdrop(uv,mix(float3(39.,50.,74.),float3(26.,34.,54.),night),mix(float3(18.,25.,39.),float3(10.,15.,26.),night));
+    return wall+mix(float3(.052,.076,.122),float3(.028,.044,.081),night)*windowPatch(uv,f,.08);
+}
+
+// Candlelight by day • A panelled chamber in louvred afternoon sun.
+static float3 candleRoom(float2 uv,constant Frame &f) {
+    RoomView r=roomView(uv,f);
+    float t=f.eyeTime.w, aa=r.aa, w=r.span;
+    float2 wall=roomPlane(r,.060);
+    float plaster=grainField(wall*float2(5.2,4.1)+3.).z+.35*grainField(wall*27.).z;
+    float3 day=float3(.180,.099,.088)*(1.+.10*plaster);
+    float3 color=day;
+    // Panel mouldings catch light on the side that faces the window.
+    float bay=.31*w;
+    float2 panel=float2((fract(wall.x/bay+.5)-.5)*bay,wall.y);
+    float2 box=abs(panel-float2(0.,.335))-float2(bay*.5-.018,.225);
+    float edge=max(box.x,box.y);
+    float bevel=band(edge,-.011,-.003,aa), groove=band(edge,-.002,.006,aa);
+    color*=1.-.42*groove;
+    color+=float3(.165,.084,.052)*bevel*(.45+.55*smoothstep(.03,-.03,panel.x));
+    float rail=band(wall.y,.598,.618,aa);
+    color*=1.-.30*smoothstep(.600,.612,wall.y);
+    color+=float3(.22,.115,.070)*rail;
+
+    // An arched window on the key side, with sun through its louvres.
+    float2 pane=roomPlane(r,.048)-float2(.345*w,.255);
+    float half_=.135*w+.012;
+    float arch=abbeyArch(float2(pane.x*.10/half_,pane.y),.10,.155);
+    float hole=(1.-smoothstep(-aa,aa,arch))*(1.-smoothstep(.275-aa,.275+aa,pane.y));
+    float reveal=band(arch,0.,.016,aa)*(1.-smoothstep(.285,.295,pane.y));
+    float slat=fract((pane.y-.10*pane.x)*27.);
+    float louvre=smoothstep(.10,.34,slat)*(1.-smoothstep(.66,.90,slat));
+    float sunward=exp2(-11.*dot(pane+float2(.02,.05),pane+float2(.02,.05)));
+    float3 sun=float3(1.62,1.02,.50)*(.34+1.18*sunward)*(.18+.82*louvre);
+    sun=mix(sun,float3(.62,.37,.20),.24);
+    color=mix(color,sun,hole);
+    color=mix(color,float3(.33,.175,.105),.82*reveal);
+
+    // The louvres are thrown across the panelling, slightly out of focus.
+    float2 cast=float2(wall.x+.62*wall.y,wall.y-.46*wall.x);
+    float stripe=fract(cast.y*21.+.02*sin(.2*t));
+    float ladder=smoothstep(.12,.40,stripe)*(1.-smoothstep(.60,.88,stripe));
+    float patch_=band(cast.x,-.02*w,.40*w,.030)*band(wall.y,.16,.56,.050);
+    color+=float3(.60,.275,.105)*patch_*(.22+.78*ladder)*(1.-hole);
+    color+=float3(.20,.088,.052)*exp2(-5.5*dot(pane,pane))*(1.-hole);
+    // Candles live on two sconces and on the near console. By day they are out.
+    constexpr float3 tapers[]={float3(-.400,.300,.0062),float3(-.335,.282,.0068),float3(-.270,.306,.0058),
+                               float3(.205,.205,.0048),float3(-.470,.655,.0108),float3(-.385,.612,.0124),
+                               float3(.425,.640,.0118),float3(.338,.690,.0096)};
+    for (int i=0;i<8;i++) {
+        float3 c=tapers[i];
+        bool close=i>3;
+        if (i==3) continue;
+        float2 q=roomPlane(r,close?.128:.066)-float2(c.x*w,c.y);
+        float length_=close?.115:.034, girth=c.z*(close?.78:.64);
+        float wax=band(q.x,-girth,girth,aa)*band(q.y,0.,length_,aa);
+        float round_=saturate(.5+.5*q.x/girth);
+        float3 ivory=float3(.40,.29,.205)*(.42+.58*round_);
+        color=mix(color,ivory,wax);
+        float cup=band(q.y,length_,length_+.012,aa)*(1.-smoothstep(girth*2.3-aa,girth*2.3+aa,abs(q.x)));
+        color=mix(color,float3(.22,.12,.050)*(.5+round_),cup);
+    }
+    // The console under the near candles.
+    float2 desk=roomPlane(r,.130);
+    float top=desk.y-.765-.010*abs(desk.x);
+    float3 wood=float3(.092,.038,.026)*(1.+.2*grainField(desk*float2(6.,90.)).z);
+    wood+=float3(.40,.21,.115)*band(top,0.,.007,aa);
+    color=mix(color,wood,smoothstep(-aa,aa,top));
+    return color*(1.-.44*smoothstep(.66,1.04,r.p.y))*(.64+.36*smoothstep(0.,.19,r.p.y));
+}

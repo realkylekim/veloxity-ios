@@ -1,0 +1,8 @@
+# Python 3.12 on arm64 macOS. Conversion and the independent HF reference.
+coremltools==9.0
+torch==2.9.1
+transformers==4.57.3
+tokenizers==0.22.1
+safetensors==0.8.0
+numpy==2.2.6
+gguf==0.17.1

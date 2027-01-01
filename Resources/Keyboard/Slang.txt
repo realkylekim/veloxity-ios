@@ -1,0 +1,2796 @@
+# Words people use online that ordinary word lists leave out. Written for Veloxity.
+# A section per language. "word=reading" where the word is not typed the way it is written:
+# Pinyin or Jyutping by syllable for Chinese, kana for Japanese.
+[*]
+lol
+lmao
+rofl
+omg
+omw
+btw
+fyi
+asap
+imo
+imho
+idk
+idc
+ikr
+tbh
+ngl
+smh
+brb
+gtg
+afk
+gg
+ggwp
+wp
+tldr
+nvm
+thx
+pls
+plz
+ty
+tysm
+np
+yw
+dm
+dms
+pm
+rn
+atm
+fomo
+yolo
+goat
+xd
+xoxo
+ootd
+grwm
+pov
+irl
+diy
+faq
+eta
+tba
+tbd
+rip
+hbd
+bff
+bffs
+selfie
+vlog
+meme
+memes
+gif
+emoji
+emojis
+hashtag
+influencer
+streamer
+podcast
+wifi
+[en]
+rizz
+bruh
+yeet
+sus
+lowkey
+highkey
+bussin
+delulu
+simp
+simping
+stan
+stans
+slay
+slayed
+drip
+dripped
+cringe
+cringey
+cringy
+based
+ratioed
+vibing
+vibes
+vibey
+bestie
+besties
+fam
+finna
+gonna
+wanna
+gotta
+gimme
+lemme
+dunno
+kinda
+sorta
+tryna
+ima
+imma
+ain't
+y'all
+yall
+wyd
+wya
+wym
+hbu
+wbu
+ily
+ilysm
+ily2
+istg
+iykyk
+iirc
+afaik
+fr
+frfr
+ong
+bet
+noob
+pwned
+nerf
+nerfed
+buffed
+op
+meta
+clutch
+gatekeep
+gatekeeping
+gaslight
+gaslighting
+girlboss
+glowup
+ghosted
+ghosting
+situationship
+catfish
+catfished
+doomscroll
+doomscrolling
+binge
+clickbait
+copypasta
+shitpost
+lurker
+troll
+trolling
+flex
+flexing
+salty
+shade
+snatched
+fire
+lit
+mid
+npc
+sigma
+skibidi
+ohio
+aura
+cooked
+yapping
+yap
+yapper
+oof
+welp
+meh
+nah
+yep
+yup
+nope
+hmu
+lmk
+lmfao
+jk
+ttyl
+gn
+gm
+wfh
+ooo
+eod
+eow
+nsfw
+sfw
+tfw
+mfw
+fwiw
+ymmv
+ama
+eli5
+til
+dae
+icymi
+ftw
+oomf
+moots
+pfp
+fyp
+ragebait
+brainrot
+enshittification
+touchgrass
+unalive
+photobomb
+throwback
+tbt
+mood
+periodt
+sksksk
+unhinged
+sheesh
+swole
+boujee
+bougie
+extra
+hangry
+adulting
+[fr]
+mdr
+ptdr
+lol
+xptdr
+jpp
+jsp
+jsuis
+chui
+chuis
+jsais
+jpense
+tkt
+tqt
+stp
+svp
+pk
+pq
+pcq
+pck
+pcke
+dsl
+slt
+cc
+bjr
+bsr
+bn
+bg
+oklm
+askip
+bref
+ouais
+ouaip
+nan
+nope
+wesh
+frérot
+frère
+reuf
+reum
+meuf
+keum
+mec
+relou
+chelou
+ouf
+teuf
+zarbi
+vénère
+cimer
+bolosse
+boloss
+seum
+daron
+daronne
+thune
+fric
+taf
+taffer
+kiffer
+kiffe
+kiffé
+kiff
+stylé
+claqué
+éclaté
+gênant
+malaise
+malaisant
+charo
+crush
+ghoster
+ghosté
+spoiler
+spoil
+spoilé
+binge-watcher
+liker
+liké
+follow
+follower
+followers
+stalker
+stalké
+troller
+unfollow
+story
+stories
+mp
+dm
+tl
+rt
+vdd
+vrmt
+tjrs
+tjs
+tt
+tlm
+qqn
+qqch
+qd
+koi
+keske
+kestufais
+biz
+bisous
+jtm
+jtd
+jte
+cv
+oki
+okay
+dac
+dacc
+raf
+rdv
+ajd
+auj
+aprem
+apéro
+aprèm
+nrv
+nrvé
+hs
+cringe
+flemme
+flemmard
+chill
+chiller
+tranquillou
+goumin
+despi
+ragequit
+noob
+gg
+slay
+iel
+wtf
+masterclass
+banger
+dinguerie
+quoicoubeh
+aura
+[de]
+digga
+diggi
+alter
+alda
+bruder
+bro
+brudi
+moin
+servus
+tach
+naja
+nö
+nee
+jo
+joa
+jup
+jep
+joar
+hdl
+hdgdl
+ild
+ka
+kp
+kb
+kA
+vllt
+vlt
+evtl
+iwie
+iwo
+iwann
+iwas
+wmd
+wmds
+wasn
+haste
+isn
+gibts
+gehts
+machste
+kannste
+willste
+biste
+sone
+son
+nen
+ne
+mega
+krass
+geil
+cringe
+lost
+sus
+safe
+ehrenmann
+ehrenfrau
+ehre
+sheesh
+wild
+wyld
+slay
+smash
+smashen
+goofy
+aura
+rizz
+side-eye
+bodenlos
+papatastisch
+cheugy
+chillig
+chillen
+gechillt
+abhängen
+feiern
+abfeiern
+gönnen
+gönn
+gönnung
+läuft
+läufteinfach
+hä
+häh
+öhm
+ähm
+tschüssi
+tschö
+ciao
+bb
+cu
+lg
+vg
+mfg
+glg
+bg
+wtf
+gg
+wp
+rip
+ama
+ghosten
+geghostet
+stalken
+gestalkt
+liken
+geliked
+geliket
+followen
+folgen
+posten
+gepostet
+streamen
+gestreamt
+zocken
+gezockt
+daddeln
+binge-watchen
+snacken
+nice
+nicer
+cute
+hype
+gehypt
+flexen
+geflext
+trollen
+getrollt
+spoilern
+gespoilert
+verpeilt
+verpennt
+kein
+plan
+sry
+thx
+pls
+bitti
+büddeee
+omi
+babo
+lauch
+macher
+tiktok
+insta
+whatsappen
+googeln
+gegoogelt
+[es]
+jaja
+jajaja
+jajajaja
+jeje
+jejeje
+xd
+xq
+pq
+porfa
+porfis
+porfi
+tqm
+tkm
+tq
+tkb
+bb
+bbs
+ntp
+wey
+güey
+guey
+vato
+chido
+chida
+padre
+neta
+órale
+ándale
+chamba
+chambear
+peda
+crudo
+cruda
+chale
+simón
+nel
+tío
+tía
+tronco
+mola
+molar
+molan
+guay
+flipar
+flipo
+flipando
+currar
+curro
+currazo
+pasta
+colega
+finde
+peque
+cole
+boli
+tele
+insta
+wasap
+wasapear
+guasap
+guasapear
+whatsappear
+postear
+posteo
+likear
+stalkear
+stalkeo
+shippear
+shippeo
+spoilear
+spoiler
+trolear
+troleo
+funar
+funado
+funa
+bardo
+bardear
+boludo
+boluda
+che
+pibe
+piba
+posta
+copado
+copada
+re
+laburo
+laburar
+mina
+birra
+fiaca
+parce
+parcero
+bacano
+bacana
+chévere
+pana
+causa
+pata
+jato
+bro
+hermano
+random
+cringe
+crush
+literal
+fomo
+slay
+aesthetic
+lache
+ghostear
+ghosteo
+fandom
+bizcocho
+perreo
+perrear
+rayada
+rayado
+rayarse
+petarlo
+petado
+hype
+hypeado
+friki
+frikis
+ntc
+tmb
+tb
+tbn
+dnd
+dsp
+q
+k
+kiero
+toy
+ta
+tas
+pa
+pal
+na
+nah
+sip
+sep
+nop
+oki
+okis
+okey
+vale
+va
+holi
+holis
+chau
+chao
+salu2
+bss
+besis
+abz
+graxx
+grax
+[it]
+xké
+xkè
+perke
+cmq
+nn
+tvb
+tvtb
+tvttb
+tt
+ttt
+qnd
+qnt
+qlc
+qlcn
+qlcs
+cn
+dv
+dp
+dmn
+msg
+grz
+prg
+asp
+risp
+sn
+sto
+xò
+però
+boh
+bah
+mah
+dai
+raga
+raghi
+rega
+bella
+zio
+zia
+frate
+fra
+bro
+bomber
+scialla
+sbatti
+sbatta
+sbattimento
+cringe
+cringiare
+cringissimo
+crush
+cuffare
+friendzonare
+ghostare
+ghostato
+blastare
+blastato
+triggerare
+triggerato
+shippare
+shippo
+droppare
+flexare
+flexa
+floppare
+trollare
+trollato
+spoilerare
+spoilerato
+spoiler
+postare
+postato
+likeare
+taggare
+taggato
+stalkerare
+stalkerato
+whatsappare
+googlare
+googlato
+bannato
+bannare
+laggare
+lagga
+laggato
+nerdare
+nerd
+boomer
+boomerata
+amo
+amio
+amïo
+tranqui
+tranqua
+figo
+figata
+strafigo
+fico
+ficata
+spacca
+pazzesco
+top
+topissimo
+mado
+madò
+maro
+ammazza
+daje
+aò
+eddai
+uffa
+ahah
+ahahah
+ahahahah
+xdxd
+lol
+okk
+okok
+vabbè
+vabbe
+apposto
+cuoricini
+bacini
+bacioni
+notte
+notteee
+giornatina
+serata
+slay
+rizz
+sus
+poraccio
+gasato
+gasare
+gasata
+rosicare
+rosicone
+accollo
+accollarsi
+snitchare
+hypare
+hypato
+hype
+random
+chill
+chillare
+[pt]
+kkk
+kkkk
+kkkkk
+kkkkkk
+rsrs
+rs
+hahaha
+haushaus
+vc
+vcs
+tb
+tbm
+tmb
+pq
+pfv
+pfvr
+pfvv
+vlw
+flw
+blz
+bjs
+bjos
+bj
+abs
+abç
+abçs
+obg
+obgd
+obgda
+dnd
+dnv
+td
+tds
+tdo
+tda
+tdb
+tudo
+mds
+msm
+mto
+mt
+mts
+mta
+msg
+q
+qm
+qnd
+qnt
+qq
+qqr
+oq
+oqe
+cmg
+ctg
+cntg
+ngm
+ngc
+nd
+nda
+nn
+ñ
+hj
+amh
+agr
+dps
+fds
+sdd
+sdds
+slk
+slc
+sla
+sei
+sqn
+tmj
+tamo
+tô
+tá
+tava
+tavam
+cê
+ocê
+né
+num
+pra
+pro
+pros
+pras
+aff
+ata
+ué
+uai
+oxe
+oxente
+eita
+vixe
+eitcha
+caraca
+nossa
+gente
+galera
+mano
+mana
+mina
+bicho
+parça
+parceiro
+véi
+vei
+velho
+cara
+top
+topzera
+brabo
+braba
+mitou
+mitar
+lacrar
+lacrou
+lacração
+arrasou
+arrasa
+shippar
+shippo
+shippei
+stalkear
+stalkeei
+crush
+crushzinho
+contatinho
+boy
+gostosa
+ranço
+rolê
+rolezinho
+sextou
+segundou
+zoeira
+zoar
+zuar
+zueira
+treta
+tretar
+treteiro
+cringe
+biscoiteiro
+biscoito
+biscoitar
+flopar
+flopou
+flopado
+hitar
+hitou
+hype
+hypado
+cancelado
+cancelar
+textão
+indireta
+spoiler
+trollar
+trollei
+zap
+zapzap
+whats
+insta
+face
+postar
+printar
+print
+printei
+deletar
+bugado
+bugou
+bugar
+pistola
+pistolar
+perrengue
+marmita
+mozão
+mozi
+mô
+amore
+migs
+miga
+amg
+amgs
+[nl]
+ff
+ffe
+effe
+egt
+eig
+iig
+idd
+nvt
+mn
+m'n
+zn
+z'n
+jwz
+jwt
+wrm
+wnr
+hvj
+hvju
+hou
+hoi
+hoii
+doei
+doeii
+dag
+later
+laterrr
+ltr
+kweenie
+kweni
+kwil
+kga
+kheb
+hbj
+hbje
+omdt
+omdat
+iedg
+iets
+nx
+niks
+nks
+gwn
+gwoon
+gewoon
+wss
+wrs
+zoiets
+zo'n
+enzo
+bv
+trwns
+sws
+svp
+aub
+pls
+dankje
+dankjewel
+dnkj
+bedankt
+thnx
+thx
+sorry
+sry
+srry
+lekker
+chill
+chille
+chillen
+vet
+vette
+gaaf
+nice
+nicer
+top
+toppie
+prima
+joh
+gast
+gozer
+matti
+matties
+bro
+brada
+broer
+swa
+bruh
+man
+maat
+gappie
+gap
+wajo
+wajow
+wollah
+ewa
+tfoe
+tering
+skeer
+doekoe
+doezoe
+osso
+fittie
+flex
+flexen
+fissa
+feessie
+tantoe
+strijder
+strijders
+held
+lijpe
+lijp
+ziek
+ziekjes
+geflasht
+cringe
+awkward
+crush
+daten
+ghosten
+geghost
+appen
+geappt
+whatsappen
+gewhatsappt
+appje
+appjes
+insta
+snappen
+gesnapt
+snap
+liken
+geliket
+posten
+gepost
+streamen
+gestreamd
+bingen
+gebinged
+bingewatchen
+gamen
+gegamed
+googelen
+gegoogeld
+trollen
+getrold
+spoileren
+gespoilerd
+verkering
+boeie
+boeien
+boeiend
+lama
+laat
+maar
+yolo
+swag
+slay
+sus
+rizz
+hahah
+hahaha
+hihi
+xx
+xxx
+x
+xjes
+kus
+kusjes
+dikke
+knuf
+knuff
+[ar]
+هههه
+ههههه
+هههههه
+ههههههه
+لول
+برب
+باك
+تيت
+اوك
+اوكي
+أوكي
+اوكيه
+اوكيي
+يب
+يس
+نو
+ثانكس
+بليز
+سوري
+هاي
+هلا
+هلاا
+هلوو
+هلاوو
+باي
+والله
+والاه
+ولله
+وربي
+مرره
+مرة
+كتير
+كتيرر
+اوي
+أوي
+قوي
+خلاص
+خالص
+يلا
+يلاا
+يالله
+انشالله
+إنشالله
+ماشي
+تمام
+تماام
+زين
+كويس
+كويسة
+طيب
+ايوه
+أيوه
+ايوا
+ايه
+إيه
+لأ
+مش
+مو
+ليش
+ليه
+شو
+ايش
+إيش
+وش
+وشو
+شلون
+شلونك
+كيفك
+ازيك
+إزيك
+عامل
+اخبارك
+وينك
+فينك
+فين
+وين
+هلأ
+هلق
+الحين
+دلوقتي
+دحين
+بكرا
+بكرة
+امبارح
+مبارح
+عشان
+علشان
+لأنو
+لانو
+بدي
+عايز
+عاوز
+ابغى
+أبغى
+ابي
+أبي
+حابب
+حبيبي
+حبيبتي
+حبي
+قلبي
+عمري
+روحي
+ياقلبي
+ياروحي
+حلوو
+حلو
+يجنن
+يهبل
+جامد
+فخم
+رهيب
+خرافي
+اسطوري
+أسطوري
+كفو
+كفوو
+صح
+اكيد
+أكيد
+طبعا
+طبعاً
+ترند
+ترندات
+ترندنج
+هاشتاق
+هاشتاج
+ريتويت
+لايك
+لايكات
+فولو
+فولور
+فولورز
+انفولو
+بلوك
+كومنت
+كومنتات
+شير
+ستوري
+ستوريز
+سنابي
+سناب
+انستا
+انستقرام
+تيكتوك
+يوتيوبر
+ستريمر
+جيمر
+قيمر
+لايف
+بث
+بودكاست
+سيلفي
+ميم
+ميمز
+سكرين
+سكرينشوت
+شات
+جروب
+قروب
+قروبات
+كرنج
+كرينج
+فايب
+فايبز
+مود
+رواق
+روقان
+طقطقة
+يطقطق
+[he]
+חחח
+חחחח
+חחחחח
+חחחחחח
+חחחחחחח
+לול
+חלאס
+יאללה
+סבבה
+אחי
+אחותי
+אחשלי
+גבר
+גברת
+נשמה
+מאמי
+מותק
+כפרה
+כפרות
+אחלה
+וואלה
+וואלאק
+וואי
+וואו
+ואו
+אוקיי
+אוקי
+אוקייי
+בסדר
+סגור
+סגורר
+תכלס
+תכלֿס
+בקיצור
+בכיף
+בכיףף
+חברס
+פיצוץ
+מטורף
+מטורפת
+מהמם
+מהממת
+אש
+אשש
+קורע
+קורעת
+קורעעע
+הזוי
+הזויה
+חפיף
+פדיחה
+פדיחות
+באסה
+מבאס
+מבאסת
+מבואס
+מבואסת
+חרטה
+חירטוט
+חופר
+חופרת
+חפירות
+לחפור
+תחפור
+שיגעון
+שגעת
+סחתיין
+סחתין
+סחתן
+יאאא
+יאא
+אמאלה
+אמאאא
+דיי
+נו
+נוו
+כאילו
+כזה
+כזהו
+סתם
+סתמי
+סתלבט
+צ'יל
+צ'ילים
+לצ'ילל
+קרינג'
+קרינג'י
+קראש
+ווייב
+וייב
+וייבים
+הייפ
+פלקס
+טרנד
+טרנדי
+טרול
+טרולים
+לייק
+לייקים
+שייר
+פוסט
+פוסטים
+סטורי
+סטוריז
+פולו
+עוקב
+לעקוב
+האשטאג
+אינסטה
+טיקטוק
+פייס
+ווטסאפ
+וואטסאפ
+ווצאפ
+וצאפ
+סלפי
+מם
+ממים
+ממז
+סטרימר
+גיימר
+גיימינג
+נוב
+לגעת
+מגניב
+מגניבה
+מגניבים
+זורם
+זורמת
+זורמים
+שכח
+שכחי
+עזוב
+עזבי
+תותח
+תותחית
+מלך
+מלכה
+מלכותי
+ת'אמת
+ת'כלס
+בנאדם
+בנאדמית
+אשכרה
+דאם
+דאמממ
+לגמרי
+פחח
+פחחח
+בהצלחה
+לילהטוב
+בוקרטוב
+תודהה
+תודההה
+חמוד
+חמודה
+חמודי
+מהמםם
+[ko]
+ㅋㅋ
+ㅋㅋㅋ
+ㅋㅋㅋㅋ
+ㅋㅋㅋㅋㅋ
+ㅎㅎ
+ㅎㅎㅎ
+ㅠㅠ
+ㅜㅜ
+ㅠㅠㅠ
+ㅇㅇ
+ㄴㄴ
+ㅇㅋ
+ㅇㅈ
+ㄱㄱ
+ㄱㅅ
+ㄳ
+ㅈㅅ
+ㅊㅋ
+ㅊㅊ
+ㅎㅇ
+ㅂㅂ
+ㅂㅇ
+ㅅㄱ
+ㄹㅇ
+ㄷㄷ
+ㄷㄷㄷ
+ㅁㄹ
+ㄱㅊ
+ㅇㄷ
+ㅁㅎ
+ㄴㅇㅅ
+ㅇㄱㄹㅇ
+ㄹㅇㅋㅋ
+ㅎㄷㄷ
+ㅃㅃ
+대박
+헐
+헐랭
+킹받네
+킹받는다
+열받네
+갑분싸
+인싸
+아싸
+핵인싸
+꿀잼
+노잼
+핵노잼
+존잼
+꿀팁
+꿀맛
+존맛
+존맛탱
+존맛탱구리
+JMT
+띵작
+띵곡
+최애
+차애
+덕질
+덕후
+입덕
+탈덕
+휴덕
+성덕
+팬싸
+본방사수
+스포
+스포일러
+정주행
+역주행
+떡상
+떡락
+존버
+가즈아
+플렉스
+돈쭐
+혼밥
+혼술
+혼코노
+혼영
+치맥
+소맥
+피맥
+불금
+불토
+월요병
+워라밸
+소확행
+욜로
+갓생
+갓성비
+가성비
+가심비
+금수저
+흙수저
+현타
+멘붕
+심쿵
+썸
+썸남
+썸녀
+남사친
+여사친
+남친
+여친
+남친짤
+모쏠
+솔로
+커플템
+밀당
+읽씹
+안읽씹
+톡
+단톡
+단톡방
+갠톡
+카톡
+인스타
+유튭
+유튜버
+브이로그
+셀카
+셀피
+인생샷
+짤
+짤방
+밈
+움짤
+프사
+배사
+상메
+비번
+폰
+폰케
+알바
+알바생
+취준생
+백수
+직딩
+퇴사
+칼퇴
+야근
+월루
+월급루팡
+회식
+점메추
+저메추
+오운완
+오늘도
+어쩔티비
+저쩔티비
+알잘딱깔센
+중꺾마
+군싹
+스불재
+억텐
+찐텐
+찐친
+찐이다
+레전드
+레게노
+극혐
+극대노
+극호
+불호
+호불호
+취존
+케바케
+사바사
+복붙
+답정너
+자만추
+인만추
+내로남불
+라떼는
+꼰대
+킹정
+인정
+ㅇㅈ?
+무물
+무물보
+완내스
+스겜
+즐겜
+겜
+겜알못
+만렙
+쪼렙
+뉴비
+고인물
+썩은물
+현질
+무과금
+버스
+캐리
+트롤
+극딜
+존예
+존잘
+개웃겨
+개이득
+빼박
+빼박캔트
+팩폭
+팩트폭행
+뇌피셜
+오피셜
+관종
+관심종자
+넘사벽
+엄친아
+금사빠
+귀차니즘
+귀요미
+배고파
+배고파ㅠ
+졸려
+졸려ㅠ
+수고
+수고요
+굿밤
+굿모닝
+굳
+굿
+넵
+넹
+네넵
+옙
+웅
+웅웅
+엉
+응응
+그치
+그쵸
+글쿤
+글쿠나
+마자
+마쟈
+갠적으로
+갠춘
+갠찮
+머해
+뭐행
+어디야
+어디얌
+잘자
+잘쟈
+낼
+담주
+담에
+이따
+쫌
+넘
+넘넘
+완전
+완죤
+진심
+찐
+아놔
+아오
+에휴
+헉
+헠
+뭥미
+뭐래
+띠용
+오케이
+오키
+오키오키
+오키도키
+굿즈
+덕템
+무나
+나눔
+당근
+당근마켓
+직거래
+택포
+쿨거
+네고
+[zh-Hant]
+yyds
+xswl
+emo
+po
+ptt
+dcard
+ig
+line
+fb
+ootd
+vlog
+cp
+CP
+kol
+KOL
+gg
+GG
+88
+87
+484
+487=shi ba qi
+7414=qi si yi si
+520=wu er ling
+666=liu liu liu
+777=qi qi qi
+潮=chao
+鄉民=xiang min
+網紅=wang hong
+網美=wang mei
+網美照=wang mei zhao
+酸民=suan min
+小編=xiao bian
+版主=ban zhu
+樓主=lou zhu
+原po=yuan po
+原PO=yuan po
+潛水=qian shui
+推爆=tui bao
+噓爆=xu bao
+推推=tui tui
+爬文=pa wen
+歪樓=wai lou
+蓋樓=gai lou
+沙發=sha fa
+頭香=tou xiang
+卡位=ka wei
+筆記=bi ji
+已讀=yi du
+已讀不回=yi du bu hui
+已讀亂回=yi du luan hui
+不讀不回=bu du bu hui
+母湯=mu tang
+歸剛欸=gui gang ei
+水啦=shui la
+讚啦=zan la
+超讚=chao zan
+超派=chao pai
+超扯=chao che
+超鬧=chao nao
+有夠=you gou
+傻眼=sha yan
+傻眼貓咪=sha yan mao mi
+無言=wu yan
+真香=zhen xiang
+是在哈囉=shi zai ha luo
+是在哭=shi zai ku
+笑死=xiao si
+笑爛=xiao lan
+笑到=xiao dao
+哭啊=ku a
+哭喔=ku o
+嚇到吃手手=xia dao chi shou shou
+吃手手=chi shou shou
+不要瞎掰好嗎=bu yao xia bai hao ma
+我就爛=wo jiu lan
+我就問=wo jiu wen
+芭比Q=ba bi q
+芭比Q了=ba bi q le
+完蛋=wan dan
+社畜=she chu
+薪水小偷=xin shui xiao tou
+上班族=shang ban zu
+小確幸=xiao que xing
+大確幸=da que xing
+厭世=yan shi
+躺平=tang ping
+內卷=nei juan
+內耗=nei hao
+精神內耗=jing shen nei hao
+破防=po fang
+擺爛=bai lan
+爆肝=bao gan
+療癒=liao yu
+療癒系=liao yu xi
+佛系=fo xi
+邊緣人=bian yuan ren
+邊緣=bian yuan
+工具人=gong ju ren
+好人卡=hao ren ka
+魯蛇=lu she
+溫拿=wen na
+宅=zhai
+宅宅=zhai zhai
+肥宅=fei zhai
+腐女=fu nv
+老司機=lao si ji
+開車=kai che
+上車=shang che
+暈船=yun chuan
+渣男=zha nan
+渣女=zha nv
+海王=hai wang
+鮮肉=xian rou
+小鮮肉=xiao xian rou
+女神=nv shen
+男神=nan shen
+本命=ben ming
+推坑=tui keng
+入坑=ru keng
+出坑=chu keng
+棄坑=qi keng
+坑錢=keng qian
+敲碗=qiao wan
+追劇=zhui ju
+二刷=er shua
+爆雷=bao lei
+暴雷=bao lei
+防雷=fang lei
+神作=shen zuo
+神隊友=shen dui you
+豬隊友=zhu dui you
+神人=shen ren
+大大=da da
+大神=da shen
+大佬=da lao
+菜雞=cai ji
+肝遊戲=gan you xi
+課金=ke jin
+抽卡=chou ka
+手遊=shou you
+雷包=lei bao
+雷=lei
+可撥=ke bo
+可撥仔=ke bo zai
+可憐哪=ke lian na
+好棒棒=hao bang bang
+棒棒=bang bang
+呵呵=he he
+哈哈=ha ha
+哈哈哈=ha ha ha
+哈哈哈哈=ha ha ha ha
+嘻嘻=xi xi
+嘿嘿=hei hei
+嗚嗚=wu wu
+嗚嗚嗚=wu wu wu
+顆顆=ke ke
+哇塞=wa sai
+哇靠=wa kao
+天哪=tian na
+天啊=tian a
+欸欸=ei ei
+蛤=ha
+喔喔=o o
+齁=hou
+掰=bai
+掰掰=bai bai
+掰噗=bai pu
+安安=an an
+早安=zao an
+晚安=wan an
+晚安安=wan an an
+謝囉=xie luo
+謝啦=xie la
+感恩=gan en
+感謝=gan xie
+甘溫=gan wen
+甘溫啊=gan wen a
+收到=shou dao
+沒差=mei cha
+隨便啦=sui bian la
+不然咧=bu ran lie
+不意外=bu yi wai
+果然=guo ran
+有料=you liao
+有梗=you geng
+沒梗=mei geng
+梗圖=geng tu
+迷因=mi yin
+長輩圖=zhang bei tu
+哏=geng
+老梗=lao geng
+神回覆=shen hui fu
+神回=shen hui
+打臉=da lian
+狂打臉=kuang da lian
+打call=da call
+帶風向=dai feng xiang
+風向=feng xiang
+網軍=wang jun
+側翼=ce yi
+踩雷=cai lei
+踩線=cai xian
+種草=zhong cao
+拔草=ba cao
+開箱=kai xiang
+開箱文=kai xiang wen
+業配=ye pei
+業配文=ye pei wen
+團購=tuan gou
+手刀=shou dao
+手滑=shou hua
+剁手=duo shou
+燒到=shao dao
+小資=xiao zi
+小資族=xiao zi zu
+CP值=c p zhi
+吃土=chi tu
+財富自由=cai fu zi you
+韭菜=jiu cai
+航海王=hang hai wang
+抖內=dou nei
+實況主=shi kuang zhu
+直播=zhi bo
+直播主=zhi bo zhu
+斗內=dou nei
+訂閱=ding yue
+按讚=an zan
+分享=fen xiang
+開小鈴鐺=kai xiao ling dang
+限動=xian dong
+限時動態=xian shi dong tai
+私訊=si xun
+私我=si wo
+傳送門=chuan song men
+盲盒=mang he
+盲約=mang yue
+吃瓜=chi gua
+吃瓜群眾=chi gua qun zhong
+人設=ren she
+崩壞=beng huai
+人設崩壞=ren she beng huai
+翻車=fan che
+塌房=ta fang
+出圈=chu quan
+破圈=po quan
+名場面=ming chang mian
+高能=gao neng
+前方高能=qian fang gao neng
+三觀=san guan
+毀三觀=hui san guan
+細思極恐=xi si ji kong
+地獄梗=di yu geng
+地獄哏=di yu geng
+諧音梗=xie yin geng
+冷知識=leng zhi shi
+冷笑話=leng xiao hua
+早八=zao ba
+早八人=zao ba ren
+爆卡=bao ka
+大學生=da xue sheng
+i人=i ren
+e人=e ren
+松弛感=song chi gan
+鬆弛感=song chi gan
+情緒價值=qing xu jia zhi
+儀式感=yi shi gan
+氛圍感=fen wei gan
+多巴胺=duo ba an
+甜點胃=tian dian wei
+手搖飲=shou yao yin
+珍奶=zhen nai
+半糖少冰=ban tang shao bing
+微糖微冰=wei tang wei bing
+尬聊=ga liao
+尬=ga
+好尬=hao ga
+尷尬癌=gan ga ai
+炎上=yan shang
+解鎖=jie suo
+起手式=qi shou shi
+開燈=kai deng
+尊嘟假嘟=zun du jia du
+包的=bao de
+栓Q=shuan q
+絕絕子=jue jue zi
+蚌埠住了=beng bu zhu le
+遙遙領先=yao yao ling xian
+泰褲辣=tai ku la
+塑膠=su jiao
+盤子=pan zi
+盤子價=pan zi jia
+踹共=chuai gong
+凍蒜=dong suan
+假掰=jia bai
+白目=bai mu
+北七=bei qi
+87分=ba qi fen
+不能再高了=bu neng zai gao le
+臺灣價值=tai wan jia zhi
+台灣價值=tai wan jia zhi
+台派=tai pai
+夜衝=ye chong
+夜唱=ye chang
+夜烤=ye kao
+續攤=xu tan
+揪團=jiu tuan
+揪咪=jiu mi
+秒回=miao hui
+秒懂=miao dong
+秒殺=miao sha
+狂=kuang
+哩賀=li he
+就醬=jiu jiang
+醬子=jiang zi
+醬紫=jiang zi
+表示=biao shi
+瑞凡=rui fan
+我回不去了=wo hui bu qu le
+[zh-Hans]
+yyds
+xswl
+zqsg
+nsdd
+awsl
+dbq
+u1s1
+bdjw
+srds
+plgg
+pljj
+xhs
+emo
+ootd
+cp
+kol
+kpi
+ddl
+DDL
+88
+666=liu liu liu
+520=wu er ling
+永远的神=yong yuan de shen
+笑死我了=xiao si wo le
+真情实感=zhen qing shi gan
+你说得对=ni shuo de dui
+啊我死了=a wo si le
+对不起=dui bu qi
+有一说一=you yi shuo yi
+不懂就问=bu dong jiu wen
+虽然但是=sui ran dan shi
+绝绝子=jue jue zi
+栓Q=shuan q
+芭比Q了=ba bi q le
+破防=po fang
+破防了=po fang le
+蚌埠住了=beng bu zhu le
+绷不住了=beng bu zhu le
+内卷=nei juan
+内耗=nei hao
+精神内耗=jing shen nei hao
+躺平=tang ping
+摆烂=bai lan
+摸鱼=mo yu
+划水=hua shui
+打工人=da gong ren
+社畜=she chu
+社恐=she kong
+社牛=she niu
+社死=she si
+干饭人=gan fan ren
+干饭=gan fan
+尾款人=wei kuan ren
+早八人=zao ba ren
+早八=zao ba
+特种兵旅游=te zhong bing lv you
+特种兵=te zhong bing
+显眼包=xian yan bao
+搭子=da zi
+饭搭子=fan da zi
+情绪价值=qing xu jia zhi
+松弛感=song chi gan
+氛围感=fen wei gan
+仪式感=yi shi gan
+多巴胺=duo ba an
+多巴胺穿搭=duo ba an chuan da
+泰裤辣=tai ku la
+遥遥领先=yao yao ling xian
+尊嘟假嘟=zun du jia du
+命运的齿轮=ming yun de chi lun
+挖呀挖=wa ya wa
+听劝=ting quan
+质疑=zhi yi
+班味=ban wei
+古希腊掌管=gu xi la zhang guan
+草台班子=cao tai ban zi
+偷感=tou gan
+松弛=song chi
+硬控=ying kong
+水灵灵=shui ling ling
+水灵灵地=shui ling ling de
+城市不城市=city bu city
+包的=bao de
+包的包的=bao de bao de
+那咋了=na za le
+爱你老己=ai ni lao ji
+活人感=huo ren gan
+从从容容=cong cong rong rong
+吃瓜=chi gua
+吃瓜群众=chi gua qun zhong
+塌房=ta fang
+翻车=fan che
+人设=ren she
+出圈=chu quan
+破圈=po quan
+顶流=ding liu
+流量=liu liang
+流量密码=liu liang mi ma
+种草=zhong cao
+拔草=ba cao
+安利=an li
+踩雷=cai lei
+避雷=bi lei
+平替=ping ti
+薅羊毛=hao yang mao
+剁手=duo shou
+吃土=chi tu
+凡尔赛=fan er sai
+凡学=fan xue
+工具人=gong ju ren
+海王=hai wang
+渣男=zha nan
+渣女=zha nv
+备胎=bei tai
+中央空调=zhong yang kong tiao
+恋爱脑=lian ai nao
+磕CP=ke cp
+嗑到了=ke dao le
+磕到了=ke dao le
+发糖=fa tang
+双向奔赴=shuang xiang ben fu
+白月光=bai yue guang
+朱砂痣=zhu sha zhi
+小奶狗=xiao nai gou
+姐狗恋=jie gou lian
+小哥哥=xiao ge ge
+小姐姐=xiao jie jie
+集美=ji mei
+姐妹=jie mei
+家人们=jia ren men
+家人们谁懂啊=jia ren men shei dong a
+老铁=lao tie
+双击=shuang ji
+奥利给=ao li gei
+给力=gei li
+牛=niu
+牛啊=niu a
+大佬=da lao
+大神=da shen
+萌新=meng xin
+小白=xiao bai
+菜鸡=cai ji
+菜狗=cai gou
+欧皇=ou huang
+非酋=fei qiu
+氪金=ke jin
+肝帝=gan di
+抽卡=chou ka
+开黑=kai hei
+上分=shang fen
+带飞=dai fei
+躺赢=tang ying
+猪队友=zhu dui you
+神队友=shen dui you
+名场面=ming chang mian
+高能=gao neng
+前方高能=qian fang gao neng
+弹幕=dan mu
+弹幕护体=dan mu hu ti
+一键三连=yi jian san lian
+三连=san lian
+白嫖=bai piao
+催更=cui geng
+鸽了=ge le
+咕咕咕=gu gu gu
+真香=zhen xiang
+我酸了=wo suan le
+酸了=suan le
+柠檬精=ning meng jing
+杠精=gang jing
+键盘侠=jian pan xia
+喷子=pen zi
+水军=shui jun
+带节奏=dai jie zou
+打脸=da lian
+扎心=zha xin
+扎心了=zha xin le
+蓝瘦香菇=lan shou xiang gu
+佛系=fo xi
+锦鲤=jin li
+确认过眼神=que ren guo yan shen
+皮一下=pi yi xia
+沙雕=sha diao
+鬼畜=gui chu
+表情包=biao qing bao
+斗图=dou tu
+梗=geng
+烂梗=lan geng
+谐音梗=xie yin geng
+哈哈=ha ha
+哈哈哈=ha ha ha
+哈哈哈哈=ha ha ha ha
+嘿嘿=hei hei
+嘻嘻=xi xi
+呜呜=wu wu
+呜呜呜=wu wu wu
+害=hai
+嗐=hai
+好滴=hao di
+好哒=hao da
+好嘟=hao du
+收到=shou dao
+在吗=zai ma
+滴滴=di di
+冲=chong
+冲鸭=chong ya
+加油鸭=jia you ya
+早鸭=zao ya
+晚安=wan an
+晚安好梦=wan an hao meng
+么么哒=me me da
+笔芯=bi xin
+比心=bi xin
+抱抱=bao bao
+贴贴=tie tie
+i人=i ren
+e人=e ren
+淡人=dan ren
+浓人=nong ren
+奶茶=nai cha
+秋天的第一杯奶茶=qiu tian de di yi bei nai cha
+细思极恐=xi si ji kong
+不明觉厉=bu ming jue li
+喜大普奔=xi da pu ben
+人艰不拆=ren jian bu chai
+累觉不爱=lei jue bu ai
+盘他=pan ta
+硬核=ying he
+上头=shang tou
+下头=xia tou
+下头男=xia tou nan
+普信男=pu xin nan
+无语子=wu yu zi
+无语住了=wu yu zhu le
+救命=jiu ming
+谁懂啊=shei dong a
+我裂开了=wo lie kai le
+裂开=lie kai
+麻了=ma le
+人麻了=ren ma le
+整活=zheng huo
+上大分=shang da fen
+拿捏=na nie
+拿捏了=na nie le
+卷王=juan wang
+学霸=xue ba
+学渣=xue zha
+挂科=gua ke
+润=run
+小红书=xiao hong shu
+抖音=dou yin
+朋友圈=peng you quan
+私信=si xin
+链接=lian jie
+赛博=sai bo
+赛博朋克=sai bo peng ke
+纯爱战士=chun ai zhan shi
+小作文=xiao zuo wen
+[yue]
+hea
+chur
+lol
+佛系=fat hai
+收皮=sau pei
+收工=sau gung
+放工=fong gung
+返工=faan gung
+食飯=sik faan
+食花生=sik faa sang
+花生友=faa sang jau
+抵死=dai sei
+笑死=siu sei
+癲=din
+好癲=hou din
+勁=ging
+好勁=hou ging
+犀利=sai lei
+勁抽=ging cau
+正=zeng
+好正=hou zeng
+正嘢=zeng je
+掂=dim
+好掂=hou dim
+搞掂=gaau dim
+冇問題=mou man tai
+冇得頂=mou dak ding
+頂你=ding nei
+頂唔順=ding m seon
+唔該=m goi
+唔該晒=m goi saai
+多謝=do ze
+多謝晒=do ze saai
+唔使=m sai
+唔使客氣=m sai haak hei
+唔好意思=m hou ji si
+唔知=m zi
+唔緊要=m gan jiu
+冇所謂=mou so wai
+係咁先=hai gam sin
+係咪=hai mai
+係囉=hai lo
+係喎=hai wo
+係呀=hai aa
+得閒=dak haan
+得啦=dak laa
+點呀=dim aa
+點算=dim syun
+點解=dim gaai
+做咩=zou me
+做乜=zou mat
+咩事=me si
+咩料=me liu
+乜嘢=mat je
+邊度=bin dou
+幾時=gei si
+而家=ji gaa
+等陣=dang zan
+等我=dang ngo
+即刻=zik hak
+快啲=faai di
+慢慢=maan maan
+早唞=zou tau
+早抖=zou tau
+早晨=zou san
+拜拜=baai baai
+瞓覺=fan gaau
+好攰=hou gui
+攰=gui
+眼瞓=ngaan fan
+肚餓=tou ngo
+飲茶=jam caa
+奶茶=naai caa
+走青=zau ceng
+走甜=zau tim
+少甜=siu tim
+食咗飯未=sik zo faan mei
+靚仔=leng zai
+靚女=leng neoi
+男神=naam san
+女神=neoi san
+宅男=zaak naam
+港男=gong naam
+師兄=si hing
+巴打=baa daa
+絲打=si daa
+潛水=cim seoi
+插水=caap seoi
+吹水=ceoi seoi
+吹水唔抹嘴=ceoi seoi m mut zeoi
+起底=hei dai
+已讀不回=ji duk bat wui
+躺平=tong ping
+內卷=noi gyun
+搞笑=gaau siu
+無言=mou jin
+無奈=mou noi
+激氣=gik hei
+嬲=nau
+好嬲=hou nau
+黐線=ci sin
+痴線=ci sin
+傻咗=so zo
+戇居=ngong geoi
+屈機=wat gei
+秒殺=miu saat
+伏=fuk
+中伏=zung fuk
+伏位=fuk wai
+性價比=sing gaa bei
+開箱=hoi soeng
+追劇=zeoi kek
+打機=daa gei
+打卡=daa kaa
+課金=fo gam
+抽卡=cau kaa
+隊友=deoi jau
+豬隊友=zyu deoi jau
+好味=hou mei
+掃街=sou gaai
+行街=haang gaai
+唱K=coeng k
+夜蒲=je pou
+蒲=pou
+識得=sik dak
+識玩=sik waan
+有冇搞錯=jau mou gaau co
+咪玩啦=mai waan laa
+咪住=mai zyu
+唉=aai
+哈哈=haa haa
+哈哈哈=haa haa haa
+喂=wai
+嘩=waa
+哇=waa
+加油=gaa jau
+撐=caang
+撐你=caang nei
+辛苦晒=san fu saai
+記得=gei dak
+小心=siu sam
+注意身體=zyu ji san tai
+出pool=ceot pul
+收兵=sau bing
+兵=bing
+觀音兵=gun jam bing
+渣男=zaa naam
+超膠=ciu gaau
+膠登=gaau dang
+連登=lin dang
+連登仔=lin dang zai
+高登=gou dang
+潮=ciu
+潮文=ciu man
+花生=faa sang
+齋睇=zaai tai
+睇戲=tai hei
+真香=zan hoeng
+姐係=ze hai
+即係=zik hai
+跟住=gan zyu
+咁樣=gam joeng
+咁都得=gam dou dak
+笑到標淚=siu dou biu leoi
+[ja]
+www
+wwww
+ww
+草=くさ
+大草原=だいそうげん
+草生える=くさはえる
+りょ=りょ
+り=り
+おけ=おけ
+おけまる=おけまる
+おつ=おつ
+乙=おつ
+おつかれ=おつかれ
+お疲れさま=おつかれさま
+おつあり=おつあり
+おはよ=おはよ
+おはようございます=おはようございます
+おやすー=おやすー
+ありがと=ありがと
+あざす=あざす
+あざっす=あざっす
+あり=あり
+あーね=あーね
+それな=それな
+わかる=わかる
+わかりみ=わかりみ
+わかりみが深い=わかりみがふかい
+つらみ=つらみ
+うれしみ=うれしみ
+やばみ=やばみ
+やば=やば
+やばい=やばい
+やばすぎ=やばすぎ
+えぐい=えぐい
+えぐ=えぐ
+エグい=えぐい
+エモい=えもい
+エモ=えも
+えもい=えもい
+尊い=とうとい
+てぇてぇ=てぇてぇ
+推し=おし
+推し活=おしかつ
+推ししか勝たん=おししかかたん
+箱推し=はこおし
+最推し=さいおし
+神推し=かみおし
+担降り=たんおり
+同担=どうたん
+同担拒否=どうたんきょひ
+沼=ぬま
+沼る=ぬまる
+沼落ち=ぬまおち
+布教=ふきょう
+供給=きょうきゅう
+現場=げんば
+遠征=えんせい
+円盤=えんばん
+神回=かみかい
+神対応=かみたいおう
+塩対応=しおたいおう
+神席=かみせき
+優勝=ゆうしょう
+語彙力=ごいりょく
+語彙力なくなる=ごいりょくなくなる
+無理=むり
+しんどい=しんどい
+しんど=しんど
+死んだ=しんだ
+メンタル=めんたる
+病む=やむ
+ぴえん=ぴえん
+ぱおん=ぱおん
+ぴえん超えてぱおん=ぴえんこえてぱおん
+きゅん=きゅん
+きゅんです=きゅんです
+キュンです=きゅんです
+すこ=すこ
+しか勝たん=しかかたん
+知らんけど=しらんけど
+それはそう=それはそう
+なるほど=なるほど
+なるほどね=なるほどね
+なるはや=なるはや
+とりま=とりま
+ワンチャン=わんちゃん
+わんちゃん=わんちゃん
+ガチ=がち
+がち=がち
+ガチ勢=がちぜい
+エンジョイ勢=えんじょいぜい
+ガチで=がちで
+まじ=まじ
+マジ=まじ
+マジで=まじで
+まじで=まじで
+まじか=まじか
+マ=ま
+マ?=ま
+ま?=ま
+まって=まって
+待って=まって
+待って無理=まってむり
+むりぽ=むりぽ
+ウケる=うける
+うける=うける
+爆笑=ばくしょう
+笑笑=わらわら
+笑=わら
+(笑)=わら
+藁=わら
+ググる=ぐぐる
+ディスる=でぃする
+バズる=ばずる
+バズった=ばずった
+映え=ばえ
+映える=ばえる
+インスタ映え=いんすたばえ
+盛れる=もれる
+盛れた=もれた
+自撮り=じどり
+他撮り=たどり
+チル=ちる
+チルい=ちるい
+チルってる=ちるってる
+エモすぎ=えもすぎ
+ビジュ=びじゅ
+ビジュいい=びじゅいい
+ビジュ爆発=びじゅばくはつ
+メロい=めろい
+メロ=めろ
+蛙化=かえるか
+蛙化現象=かえるかげんしょう
+沸いた=わいた
+沸く=わく
+爆誕=ばくたん
+爆速=ばくそく
+秒で=びょうで
+秒=びょう
+即レス=そくれす
+既読スルー=きどくするー
+既読無視=きどくむし
+未読=みどく
+未読スルー=みどくするー
+既読=きどく
+既読つかない=きどくつかない
+スタ爆=すたばく
+スタ連=すたれん
+スクショ=すくしょ
+フォロバ=ふぉろば
+フォロー外=ふぉろーがい
+リツイ=りつい
+リポスト=りぽすと
+いいね=いいね
+エアリプ=えありぷ
+引リプ=いんりぷ
+裏垢=うらあか
+鍵垢=かぎあか
+本垢=ほんあか
+サブ垢=さぶあか
+垢=あか
+垢消し=あかけし
+凸=とつ
+凸待ち=とつまち
+炎上=えんじょう
+荒らし=あらし
+中の人=なかのひと
+陽キャ=ようきゃ
+陰キャ=いんきゃ
+パリピ=ぱりぴ
+ぼっち=ぼっち
+リア充=りあじゅう
+リアタイ=りあたい
+リア友=りあとも
+ネッ友=ねっとも
+厨二病=ちゅうにびょう
+厨二=ちゅうに
+黒歴史=くろれきし
+飯テロ=めしてろ
+沼った=ぬまった
+詰んだ=つんだ
+詰み=つみ
+オワタ=おわた
+オワタ\(^o^)/=おわた
+終わった=おわった
+無課金=むかきん
+重課金=じゅうかきん
+課金=かきん
+爆死=ばくし
+神引き=かみびき
+天井=てんじょう
+人権=じんけん
+人権キャラ=じんけんきゃら
+初見=しょけん
+初見殺し=しょけんごろし
+寝落ち=ねおち
+寝落ち通話=ねおちつうわ
+風呂る=ふろる
+離席=りせき
+ほかてら=ほかてら
+いってら=いってら
+おかえり=おかえり
+ただいま=ただいま
+あけおめ=あけおめ
+ことよろ=ことよろ
+あけおめことよろ=あけおめことよろ
+メリクリ=めりくり
+ハピバ=はぴば
+はぴば=はぴば
+おめ=おめ
+おめでと=おめでと
+よき=よき
+良き=よき
+よきよき=よきよき
+いとをかし=いとをかし
+タイパ=たいぱ
+コスパ=こすぱ
+親ガチャ=おやがちゃ
+上司ガチャ=じょうしがちゃ
+社畜=しゃちく
+界隈=かいわい
+風呂キャンセル界隈=ふろきゃんせるかいわい
+猫ミーム=ねこみーむ
+なぁぜなぁぜ=なぁぜなぁぜ
+ひき肉です=ひきにくです
+好きピ=すきぴ
+好きぴ=すきぴ
+彼ピ=かれぴ
+彼ぴ=かれぴ
+ズッ友=ずっとも
+ずっとも=ずっとも
+イツメン=いつめん
+オフ会=おふかい
+宅飲み=たくのみ
+華金=はなきん
+花金=はなきん
+サボる=さぼる
+サボり=さぼり
+遅刻=ちこく
+ドタキャン=どたきゃん
+リスケ=りすけ
+草草=くさくさ
+どんまい=どんまい
+どま=どま
+がんば=がんば
+ファイト=ふぁいと
+ふぁいと=ふぁいと
+もふもふ=もふもふ
+顔文字=かおもじ
+(^^)=かおもじ
+(^_^)=かおもじ
+(>_<)=かおもじ
+(T_T)=かおもじ
+(´;ω;`)=かおもじ
+¯\_(ツ)_/¯=かおもじ
+m(__)m=かおもじ

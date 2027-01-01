@@ -2,6 +2,13 @@ import UIKit
 import ImageIO
 import UniformTypeIdentifiers
 
+extension LocalAttachment {
+    var isPhoto: Bool {
+        mime.lowercased().hasPrefix("image/") ||
+        UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .image) == true
+    }
+}
+
 struct DraftFile: Sendable {
     let id = UUID()
     let name:String, mime:String
@@ -126,21 +133,25 @@ final class MediaSelection: NSObject, UIDocumentPickerDelegate {
     // The picker dismisses before its file providers finish. Discard both
     // successes and failures if the original composer has since gone away.
     private var scope = UUID()
+    /// Takes a document that is too large to hold in a draft.
+    var receiveLarge:((URL)->Void)?
     func invalidatePending() { scope = UUID() }
 
     func photos() { presentPanel(.photos) }
+    func camera() { presentPanel(.camera) }
 
-    private func presentPanel(_ mode:MediaPanel.Mode,back:(()->Void)? = nil) {
-        guard availableSlots > 0 else { return }
+    func presentPanel(_ mode:MediaPanel.Mode,from origin:MediaPanel.Origin? = nil,in stage:UIViewController? = nil,
+                      back:(()->Void)? = nil,closed:(()->Void)? = nil) {
+        guard availableSlots > 0, let host else { return }
         let ticket = scope
         let panel = MediaPanel(mode,limit:availableSlots,back:back) { [weak self] files in
             guard let self, scope == ticket else { return }
             for file in files { receive?(file) }
         }
         panel.effortHost = host as? EffortCameraHost
-        panel.choosePhotos = { [weak self] in self?.presentPanel(.photos,back:back) }
-        host?.view.endEditing(true)
-        host?.present(panel,animated:true)
+        panel.onClose = closed
+        if origin == nil { panel.rise(over:host) }
+        else { panel.open(in:stage ?? host.outermost,from:origin) }
     }
     func documents() {
         // Open private documents in place so UIKit creates no imported copy.
@@ -175,6 +186,13 @@ final class MediaSelection: NSObject, UIDocumentPickerDelegate {
     private func read(_ url:URL,type:UTType?,name:String?,ticket:UUID) {
         do {
             let size = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize
+            if let size, size > 8*1024*1024, receiveLarge != nil {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, scope == ticket else { return }
+                    receiveLarge?(url)
+                }
+                return
+            }
             guard let size,size <= 8*1024*1024 else { report("Maximum file size is 8 MB",ticket:ticket); return }
             let data = try Data(contentsOf:url)
             let item = DraftFile(name:name ?? url.lastPathComponent,mime:type?.preferredMIMEType ?? "application/octet-stream",bytes:data)
@@ -218,11 +236,14 @@ private final class AttachmentMenu: UIViewController {
 }
 
 extension MediaSelection {
-    func showMenu(over controller:UIViewController,anchor:UIView,rect:CGRect? = nil,includePlugins:Bool = true,plugins:@escaping ()->Void) {
+    func showMenu(over controller:UIViewController,anchor:UIView,rect:CGRect? = nil,includePlugins:Bool = true,
+                  photosOnly: Bool = false, visibility: ((Bool) -> Void)? = nil,prompts:(()->Void)? = nil,plugins:@escaping ()->Void) {
+        visibility?(true)
         let editor = controller.view.activeEditor
         let foldedKeyboard = controller.traitCollection.verticalSizeClass == .compact && editor != nil
         if foldedKeyboard { editor?.resignFirstResponder() }
         let overlay = AttachmentMenu()
+        if photosOnly { overlay.overrideUserInterfaceStyle = controller.traitCollection.userInterfaceStyle }
         (controller as? NativeWorkspace)?.menuVisibility(overlay,visible:true)
         // The Dot viewport ends above the tab bar. Host its glass in the
         // parent so the optical edge can extend past the viewport.
@@ -241,29 +262,35 @@ extension MediaSelection {
         let glass = overlay.panel
         glass.backgroundColor = UIAccessibility.isReduceTransparencyEnabled ? TideTheme.floating.color : .clear
         glass.layer.cornerRadius = 40; glass.layer.cornerCurve = .continuous; glass.clipsToBounds = true
-        glass.layer.borderWidth = 0.5; glass.layer.borderColor = UIColor.systemGray.withAlphaComponent(0.5).cgColor
         root.install(glass)
         let stack = UIStackView(); stack.axis = .vertical; stack.distribution = .fillEqually
         glass.contentView.install(stack)
         let anchorRect = anchor.convert(rect ?? anchor.bounds,to:root)
-        let idealLeading = glass.leadingAnchor.constraint(equalTo:anchor.leadingAnchor)
+        let idealLeading = glass.leadingAnchor.constraint(equalTo:anchor.leadingAnchor, constant: photosOnly ? rect?.minX ?? 0 : 0)
         idealLeading.priority = .defaultHigh
-        let idealTop = glass.topAnchor.constraint(equalTo:root.topAnchor,constant:anchorRect.midY-148)
-        idealTop.priority = .defaultLow
-        let panelHeight = glass.heightAnchor.constraint(equalToConstant:includePlugins ? 292 : 228)
+        // Anchor the last action above the composer, including when the keyboard
+        // is dismissed and the tab ribbon returns underneath the attachment menu.
+        let idealTop = glass.bottomAnchor.constraint(equalTo:anchor.topAnchor,constant:(photosOnly ? rect?.minY ?? 0 : 0) - 10)
+        idealTop.priority = .init(800)
+        let panelHeight = glass.heightAnchor.constraint(equalToConstant:photosOnly ? 154 : (includePlugins ? 292 : 228) + (prompts == nil ? 0 : 66))
         let menuWidth = glass.widthAnchor.constraint(equalToConstant:controller.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 344 : TideTheme.mediaWidth)
         menuWidth.priority = .defaultHigh
         panelHeight.priority = .defaultHigh
-        if controller.traitCollection.verticalSizeClass == .compact {
-            var ancestor:UIView? = anchor
-            while let view = ancestor, !(view is GlassInput) { ancestor = view.superview }
-            if let composer = ancestor {
-                let aboveDraft = glass.bottomAnchor.constraint(lessThanOrEqualTo:composer.topAnchor,constant:-6)
-                aboveDraft.priority = .init(950)
-                let rowMinimum = glass.heightAnchor.constraint(greaterThanOrEqualToConstant:4 * TideTheme.hit + 20)
-                rowMinimum.priority = .init(990)
-                NSLayoutConstraint.activate([aboveDraft,rowMinimum])
-            }
+        // In the expanded editor the add button sits in a second row.
+        // Refer to the whole editor, including the draft above that button.
+        var ancestor:UIView? = anchor
+        while let view = ancestor, !(view is GlassInput) { ancestor = view.superview }
+        if let composer = ancestor {
+            let aboveDraft = glass.bottomAnchor.constraint(lessThanOrEqualTo:composer.topAnchor,constant:-8)
+            aboveDraft.priority = .init(950)
+            let rows = photosOnly ? 2 : 3 + (includePlugins ? 1 : 0) + (prompts == nil ? 0 : 1)
+            let rowMinimum = glass.heightAnchor.constraint(greaterThanOrEqualToConstant:CGFloat(rows) * TideTheme.hit + 20)
+            rowMinimum.priority = .init(990)
+            // Shrink excess row spacing before crossing the top navigation row.
+            // On short screens keep tappable rows and the draft as first priorities.
+            let belowHeader = glass.topAnchor.constraint(greaterThanOrEqualTo:root.safeAreaLayoutGuide.topAnchor,constant:TideTheme.hit + 18)
+            belowHeader.priority = .init(925)
+            NSLayoutConstraint.activate([aboveDraft,rowMinimum,belowHeader])
         }
         NSLayoutConstraint.activate([idealLeading,glass.leadingAnchor.constraint(greaterThanOrEqualTo:root.safeAreaLayoutGuide.leadingAnchor,constant:12),
             idealTop,glass.topAnchor.constraint(greaterThanOrEqualTo:root.safeAreaLayoutGuide.topAnchor,constant:2),
@@ -280,6 +307,7 @@ extension MediaSelection {
             root.accessibilityViewIsModal = false
             TouchFeedback.shared.play(then == nil ? .retract : .confirm)
             UIView.animate(withDuration:TideTheme.reducedTransition,delay:0,options:[.allowUserInteraction,.beginFromCurrentState,.curveEaseOut],animations:{ glass.alpha = 0; glass.transform = folded }) { _ in
+                visibility?(false)
                 workspace?.menuVisibility(overlay,visible:false)
                 overlay.willMove(toParent:nil); root.removeFromSuperview(); overlay.removeFromParent()
                 if foldedKeyboard && then == nil { editor?.becomeFirstResponder() }
@@ -288,32 +316,52 @@ extension MediaSelection {
         }
         overlay.close = { dismiss(nil) }
         close.addAction(UIAction { _ in dismiss(nil) },for:.touchUpInside)
-        let back = { [weak self,weak controller,weak anchor] in
-            guard let self, let controller, let anchor else { return }
-            self.showMenu(over:controller,anchor:anchor,rect:rect,includePlugins:includePlugins,plugins:plugins)
+        // The menu's own glass becomes the picker. Back returns to these rows.
+        let grow: (MediaPanel.Mode) -> Void = { [weak self,weak overlay,weak glass,weak stack] mode in
+            guard let self, let overlay, let glass, availableSlots > 0, overlay.children.isEmpty else { return }
+            TouchFeedback.shared.play(.expand)
+            let source = MediaPanel.Origin(frame:{ [weak glass] in
+                guard let glass else { return nil }
+                glass.superview?.layoutIfNeeded()
+                return glass.superview?.convert(glass.frame,to:nil)
+            },radius:glass.layer.cornerRadius) { covered in
+                glass.alpha = covered ? 0 : 1
+                glass.accessibilityElementsHidden = covered
+                overlay.backdrop.accessibilityElementsHidden = covered
+            }
+            presentPanel(mode,from:source,in:overlay,back:{
+                UIAccessibility.post(notification:.screenChanged,argument:stack?.arrangedSubviews.first)
+            },closed:{ dismiss(nil) })
         }
-        for (title,icon,action) in [("Camera","camera",{ self.presentPanel(.camera,back:back) }),("Photos","photo.on.rectangle",{ self.presentPanel(.photos,back:back) }),
-                                    ("Files","paperclip",{ self.documents() }),("Plugins","link",plugins)] where includePlugins || title != "Plugins" {
+        for (title,icon,action) in [("Camera","camera",{}),("Photos","photo.on.rectangle",{}),("Files","paperclip",{ self.documents() }),("Prompts","text.bubble",prompts ?? {}),("Plugins","link",plugins)] where title == "Prompts" ? prompts != nil && !photosOnly : photosOnly ? (title == "Camera" || title == "Photos") : (includePlugins || title != "Plugins") {
             let b = PressFeedbackButton(type:.custom)
+            if photosOnly { b.accessibilityIdentifier = title == "Camera" ? "companion.camera" : "companion.photos" }
             b.accessibilityLabel = L10n.string(title, table: .common)
             let badge = UIImageView(image:glyph(icon)); badge.contentMode = .center
+            b.iconName = icon; b.iconView = badge
             badge.tintColor = TideTheme.ink.color; badge.backgroundColor = UIColor.systemGray.withAlphaComponent(0.22)
             badge.layer.cornerRadius = 21
             let label = UILabel()
             label.text = L10n.string(title, table: .common)
-            label.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.systemFont(ofSize:19),maximumPointSize:32)
+            label.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.face(ofSize:19),maximumPointSize:32)
             label.adjustsFontForContentSizeCategory = true
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.74
             label.textColor = TideTheme.ink.color
             label.isAccessibilityElement = false
-            if availableSlots <= 0 && title != "Plugins" { b.isEnabled = false; b.alpha = 0.4 }
+            if availableSlots <= 0, title != "Plugins", title != "Prompts" { b.isEnabled = false; b.alpha = 0.4 }
             b.install(badge); b.install(label)
             NSLayoutConstraint.activate([badge.leadingAnchor.constraint(equalTo:b.leadingAnchor),badge.centerYAnchor.constraint(equalTo:b.centerYAnchor),
                 badge.widthAnchor.constraint(equalToConstant:42),badge.heightAnchor.constraint(equalToConstant:42),
                 label.trailingAnchor.constraint(equalTo:b.trailingAnchor,constant:-8),
                 label.leadingAnchor.constraint(equalTo:badge.trailingAnchor,constant:15),label.centerYAnchor.constraint(equalTo:b.centerYAnchor)])
-            b.addAction(UIAction { _ in dismiss(action) },for:.touchUpInside); stack.addArrangedSubview(b)
+            b.addAction(UIAction { _ in
+                switch title {
+                case "Camera": grow(.camera)
+                case "Photos": grow(.photos)
+                default: dismiss(action)
+                }
+            },for:.touchUpInside); stack.addArrangedSubview(b)
         }
         glass.alpha = 0; glass.transform = folded
         UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0.12 : TideTheme.menuExpand,delay:0,usingSpringWithDamping:TideTheme.menuDamping,initialSpringVelocity:0.3,options:[.beginFromCurrentState,.allowUserInteraction]) {

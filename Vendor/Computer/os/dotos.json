@@ -1,0 +1,26 @@
+{
+ "name": "Dot OS",
+ "edition": "core",
+ "desktop": [
+  "nodejs",
+  "npm",
+  "tigervnc",
+  "xterm",
+  "pcmanfm",
+  "mousepad",
+  "dbus",
+  "dbus-x11",
+  "at-spi2-core",
+  "adwaita-icon-theme",
+  "font-inter",
+  "font-droid-nonlatin",
+  "font-jetbrains-mono",
+  "setxkbmap",
+  "xrdb"
+ ],
+ "version": "1.0.0",
+ "sha256": "4a65b253c6e358d02e176b74d846a77e9b46943b1e4f9486e59ea11f06732350",
+ "size": 49284234,
+ "unpacked": 125501440,
+ "files": 5441
+}

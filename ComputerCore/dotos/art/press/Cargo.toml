@@ -1,0 +1,10 @@
+[package]
+name = "press"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Turns the drawings of Dot OS into pictures, on the computer that builds the app"
+
+[dependencies]
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "png-format"] }
+resvg = { version = "0.47", default-features = false }

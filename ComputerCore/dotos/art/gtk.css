@@ -1,0 +1,62 @@
+/* Dot OS. Made by build.py from art/gtk.css and art/colours.txt; the same colours as dot-shell and the app around it. */
+@define-color theme_bg_color @@face; @define-color theme_base_color @@base; @define-color theme_fg_color @@ink; @define-color theme_text_color @@ink;
+@define-color theme_selected_bg_color @@accent; @define-color theme_selected_fg_color #ffffff; @define-color borders @@edge; @define-color accent_bg_color @@accent; @define-color accent_color @@text;
+* { text-shadow: none; -gtk-icon-shadow: none; outline-color: @@text; outline-style: solid; outline-width: 2px; outline-offset: -2px; -gtk-outline-radius: 8px; }
+window, .background, dialog { background-color: @@face; color: @@ink; }
+decoration, decoration:backdrop, window.csd, .solid-csd decoration { box-shadow: none; border: none; border-radius: 0; margin: 0; }
+.dim-label, label:disabled { color: @@faint; }
+
+/* Lines. GTK draws the separator of a list in the text colour of the list, so a rule for lists alone paints it bright. Here a gap parts two groups. */
+separator, .separator { background: @@line; color: @@line; min-width: 1px; min-height: 1px; }
+treeview.view.separator, treeview.view.separator:hover, treeview.view.separator:selected, treeview.view.separator:backdrop { color: transparent; background: transparent; min-height: 9px; }
+paned > separator { background: @@line; background-image: none; border: none; min-width: 1px; min-height: 1px; margin: 0; padding: 0; box-shadow: none; }
+frame > border, .frame, scrolledwindow, scrolledwindow.frame, viewport, viewport.frame, statusbar frame > border { border: none; box-shadow: none; border-radius: 0; }
+overshoot, undershoot, overshoot.top, undershoot.top, undershoot.bottom, undershoot.left, undershoot.right, junction { background: none; border: none; box-shadow: none; }
+
+/* Bars */
+menubar, toolbar, .toolbar, .primary-toolbar, headerbar, statusbar, actionbar > revealer > box { background: @@face; background-image: none; border: none; box-shadow: none; color: @@ink; }
+menubar { padding: 3px 6px 0; } menubar > menuitem { padding: 5px 9px; border-radius: 8px; color: @@ink; box-shadow: none; } menubar > menuitem:hover, menubar > menuitem:active { background: @@press; color: @@ink; }
+toolbar { padding: 4px 6px 6px; } toolbar button, toolbar .image-button { background: transparent; border-color: transparent; box-shadow: none; padding: 6px; min-width: 20px; min-height: 20px; border-radius: 9px; }
+toolbar image, menu image, menuitem image, button image, entry image { -gtk-icon-style: symbolic; color: inherit; } toolbar separator { background: transparent; margin: 0 3px; }
+statusbar { padding: 4px 10px; margin: 0; font-size: 90%; color: @@faint; } statusbar label { color: @@faint; padding: 0; margin: 0; } statusbar frame, statusbar > * { margin: 0; padding: 0; background: transparent; }
+
+/* What holds content */
+textview { padding: 8px 12px; } textview, textview text, iconview, .view, treeview.view { background-color: @@base; color: @@ink; } textview border { background: @@side; color: @@faint; }
+iconview, .view { outline-width: 0; outline-offset: 0; } iconview:hover { background-color: transparent; } .view:selected, .view:selected:focus, iconview:selected, iconview .cell:selected { background-color: @@accent; color: #ffffff; border-radius: 7px; } .view:selected:backdrop, iconview:selected:backdrop { background-color: @@press; color: @@ink; }
+rubberband, .rubberband, iconview rubberband { background-color: @@wash; border: 1px solid @@accent; border-radius: 4px; }
+treeview.view { border: none; padding: 2px 4px; -GtkTreeView-horizontal-separator: 8; -GtkTreeView-vertical-separator: 6; -GtkTreeView-grid-line-width: 0; } treeview.view:hover { background-color: @@hover; }
+treeview.view:selected, treeview.view:selected:focus { background-color: @@accent; color: #ffffff; } treeview.view:selected:backdrop { background-color: @@press; color: @@ink; } treeview.view:drop(active) { border: 2px solid @@accent; border-radius: 6px; }
+treeview.view header button { background: @@face; color: @@faint; border: none; border-bottom: 1px solid @@line; border-radius: 0; padding: 5px 9px; font-weight: 500; font-size: 92%; box-shadow: none; } treeview.view header button:hover { color: @@ink; background: @@face; }
+/* The list of places: beside the content, not a second content */
+paned > box:first-child, paned > box:first-child treeview.view, paned > box:first-child scrolledwindow, paned > box:first-child viewport { background-color: @@side; } paned > box:first-child treeview.view:hover { background-color: @@hover; }
+paned > box:first-child treeview.view:selected, paned > box:first-child treeview.view:selected:focus { background-color: @@wash; color: @@ink; } paned > box:first-child button { background: transparent; border-color: transparent; color: @@faint; }
+selection, text selection, textview text selection, entry selection, label selection { background-color: @@accent; color: #ffffff; }
+
+/* Controls */
+button { background-image: none; background-color: @@raised; color: @@ink; border: 1px solid @@edge; border-radius: 9px; box-shadow: inset 0 1px @@light; padding: 5px 12px; min-height: 22px; }
+button:hover { background-image: linear-gradient(@@hover, @@hover); } button:active, button:checked { background-image: linear-gradient(@@press, @@press); box-shadow: none; } button:disabled { color: @@faint; opacity: .55; }
+button.suggested-action, button.default { background-color: @@accent; color: #ffffff; border-color: transparent; } button.flat, button.image-button.flat, notebook button { background-color: transparent; border-color: transparent; box-shadow: none; }
+.linked > button, .linked > entry, .path-bar button { border-radius: 9px; margin: 0 2px; border: 1px solid transparent; box-shadow: none; }
+entry, spinbutton { background-color: @@base; background-image: none; color: @@ink; border: 1px solid @@edge; border-radius: 9px; box-shadow: none; padding: 4px 10px; min-height: 24px; caret-color: @@text; }
+entry:focus, spinbutton:focus { border-color: @@accent; box-shadow: 0 0 0 2px @@wash; } entry:disabled { color: @@faint; background-color: @@side; } spinbutton button { border: none; background: transparent; box-shadow: none; } entry progress { border-color: @@accent; }
+combobox button.combo { padding: 4px 10px; } combobox arrow { -gtk-icon-source: -gtk-icontheme('pan-down-symbolic'); min-width: 14px; min-height: 14px; }
+check, radio { background-image: none; background-color: @@base; border: 1px solid @@edge; min-width: 16px; min-height: 16px; box-shadow: none; color: #ffffff; } check { border-radius: 5px; } radio { border-radius: 9px; }
+check:checked, radio:checked, check:indeterminate { background-color: @@accent; background-image: none; border-color: transparent; }
+menu check, menu radio, menu check:checked, menu radio:checked { background: transparent; border-color: transparent; color: @@text; } menu menuitem:hover check, menu menuitem:hover radio { color: #ffffff; }
+switch { background: @@press; border: none; border-radius: 14px; box-shadow: none; } switch:checked { background: @@accent; } switch slider { background: #ffffff; border: none; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.35); min-width: 22px; min-height: 22px; margin: 2px; }
+scale trough, progressbar trough, levelbar trough { background: @@press; border: none; border-radius: 4px; min-height: 6px; box-shadow: none; } scale highlight, progressbar progress, levelbar block.filled { background: @@accent; border: none; border-radius: 4px; min-height: 6px; box-shadow: none; } scale slider { background: #ffffff; border: none; border-radius: 10px; min-width: 18px; min-height: 18px; margin: -7px; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+
+/* What comes up */
+menu, .menu, .context-menu, combobox window.popup { background-color: @@menu; color: @@ink; border: 1px solid @@edge; border-radius: 0; padding: 6px; box-shadow: none; }
+menu menuitem, .menu menuitem { padding: 7px 10px; border-radius: 7px; min-height: 18px; color: @@ink; } menu menuitem:hover, .menu menuitem:hover { background-color: @@accent; background-image: none; color: #ffffff; } menu menuitem:disabled { color: @@faint; opacity: .6; }
+menu menuitem:hover accelerator, menu menuitem:hover label, menu menuitem:hover arrow { color: #ffffff; } menu accelerator { color: @@faint; } menu separator { background: @@line; margin: 5px 9px; min-height: 1px; } menu arrow { color: @@faint; } menu menuitem arrow { -gtk-icon-source: -gtk-icontheme('pan-end-symbolic'); min-width: 14px; min-height: 14px; }
+tooltip, tooltip.background { background-color: @@menu; color: @@ink; border: 1px solid @@edge; border-radius: 0; padding: 5px 8px; box-shadow: none; } tooltip * { background: transparent; color: @@ink; }
+popover, popover.background { background-color: @@menu; color: @@ink; border: 1px solid @@edge; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.28); padding: 6px; }
+infobar, infobar > revealer > box { background: @@wash; color: @@ink; border: none; }
+notebook, notebook > stack { background: @@base; border: none; } notebook > header { background: @@face; border: none; box-shadow: none; padding: 0 6px; } notebook > header tab { background: transparent; color: @@faint; border: none; border-radius: 9px; padding: 5px 12px; margin: 3px 2px 5px; box-shadow: none; min-height: 20px; } notebook > header tab:hover { background: @@hover; } notebook > header tab:checked { background: @@press; color: @@ink; }
+dialog .dialog-action-area { padding: 6px 12px 12px; } dialog notebook, dialog notebook > stack { background: @@face; } expander arrow { -gtk-icon-source: -gtk-icontheme('pan-end-symbolic'); } expander arrow:checked { -gtk-icon-source: -gtk-icontheme('pan-down-symbolic'); }
+
+/* Scroll bars lie over the content and grow under the pointer */
+scrollbar, scrollbar.vertical, scrollbar.horizontal { background: transparent; border: none; box-shadow: none; padding: 2px; } scrollbar trough { background: transparent; border: none; box-shadow: none; }
+scrollbar slider { background-color: @@thumb; border: none; border-radius: 6px; min-width: 5px; min-height: 32px; margin: 1px; box-shadow: none; } scrollbar.horizontal slider { min-height: 5px; min-width: 32px; }
+scrollbar.overlay-indicator:not(.dragging):not(.hovering) slider { min-width: 4px; margin: 1px; border: none; } scrollbar.horizontal.overlay-indicator:not(.dragging):not(.hovering) slider { min-height: 4px; min-width: 32px; } scrollbar.overlay-indicator.hovering slider, scrollbar slider:hover, scrollbar slider:active { background-color: @@faint; } scrollbar button { min-width: 0; min-height: 0; padding: 0; border: none; background: transparent; }

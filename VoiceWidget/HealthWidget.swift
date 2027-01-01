@@ -100,7 +100,7 @@ private struct OxygenTodayView: View {
                 calorieDial.frame(width: 42, height: 42)
             }
             Spacer(minLength: 4)
-            Label("\(snapshot.waterMilliliters) ml", systemImage: "drop.fill")
+            Label("\(snapshot.waterMilliliters) ml", icon: "drop.fill")
                 .foregroundStyle(OxygenInstrument.aqua)
                 .font(.subheadline.weight(.semibold))
             Text("\(snapshot.nextMealTitle) · \(snapshot.nextMealClock)")
@@ -132,7 +132,7 @@ private struct OxygenTodayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
-                Label("\(snapshot.waterMilliliters) ml", systemImage: "drop.fill")
+                Label("\(snapshot.waterMilliliters) ml", icon: "drop.fill")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(OxygenInstrument.aqua)
                 Text("of \(snapshot.waterGoalMilliliters) ml").font(.caption)
@@ -140,7 +140,7 @@ private struct OxygenTodayView: View {
                     .tint(OxygenInstrument.aqua)
                 Spacer(minLength: 4)
                 Button(intent: LogWaterIntent()) {
-                    Label("250 ml", systemImage: "plus")
+                    Label("250 ml", icon: "plus")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(OxygenInstrument.aqua, in: RoundedRectangle(cornerRadius: 14))
@@ -172,7 +172,7 @@ private struct OxygenTodayView: View {
             Text("\(primaryCount) \(primaryCaption)")
                 .font(.headline.weight(.bold))
                 .minimumScaleFactor(0.7)
-            Label("\(snapshot.waterMilliliters) of \(snapshot.waterGoalMilliliters) ml", systemImage: "drop")
+            Label("\(snapshot.waterMilliliters) of \(snapshot.waterGoalMilliliters) ml", icon: "drop")
                 .font(.caption.weight(.semibold))
             Text("\(snapshot.nextMealTitle) · \(snapshot.nextMealClock)")
                 .font(.caption.weight(.medium))
@@ -197,7 +197,7 @@ struct OxygenActivityWidget: Widget {
                         .font(.headline.weight(.bold))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Label("\(context.state.waterMilliliters) ml", systemImage: "drop.fill")
+                    Label("\(context.state.waterMilliliters) ml", icon: "drop.fill")
                         .privacySensitive()
                         .foregroundStyle(OxygenInstrument.aqua)
                         .font(.headline.weight(.semibold))
@@ -235,11 +235,11 @@ private struct OxygenActivityLockScreen: View {
             OxygenDial(progress: state.calorieGoal > 0 ? Double(state.calories) / Double(state.calorieGoal) : 0,
                        tint: OxygenInstrument.mint)
                 .frame(width: 50)
-                .overlay { Image(systemName: "flame").accessibilityHidden(true) }
+                .overlay { Image(icon: "flame").accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(state.caloriesLeft) kcal left").font(.headline.monospacedDigit())
                 Text("\(state.calories) of \(state.calorieGoal) kcal").font(.caption)
-                Label("\(state.waterMilliliters) of \(state.waterGoalMilliliters) ml", systemImage: "drop")
+                Label("\(state.waterMilliliters) of \(state.waterGoalMilliliters) ml", icon: "drop")
                     .font(.caption)
                 Text("\(state.nextMealTitle) · \(state.nextMealClock)\(state.nextMealLogged ? " · logged" : "")")
                     .font(.caption.weight(.medium))

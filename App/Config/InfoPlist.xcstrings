@@ -1,0 +1,779 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Veloxity"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Veloxity"
+          }
+        }
+      }
+    },
+    "NFCReaderUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يكتب Veloxity بطاقة StarMesh الخاصة بك على شريحة NFC ويقرأ البطاقات من الشرائح."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity schreibt deine StarMesh-Karte auf einen NFC-Tag und liest Karten von Tags."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity writes your StarMesh card to an NFC tag and reads cards from tags."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity guarda tu tarjeta de StarMesh en una etiqueta NFC y lee tarjetas de etiquetas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity écrit votre carte StarMesh sur une étiquette NFC et lit les cartes des étiquettes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity כותב את כרטיס ה־StarMesh שלך לתג NFC וקורא כרטיסים מתגים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity scrive la tua scheda StarMesh su un tag NFC e legge le schede dai tag."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity は StarMesh カードを NFC タグに書き込み、タグからカードを読み取ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity가 StarMesh 카드를 NFC 태그에 담고 태그에서 카드를 읽어요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity zet je StarMesh-kaart op een NFC-tag en leest kaarten van tags."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Veloxity grava seu cartão StarMesh em uma etiqueta NFC e lê cartões de etiquetas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity 会把你的 StarMesh 卡片写入 NFC 标签，并从标签读取卡片。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity 會把你的 StarMesh 卡片寫入 NFC 標籤，並從標籤讀取卡片。"
+          }
+        }
+      }
+    },
+    "NSAppleMusicUsageDescription" : {
+      "comment" : "Privacy - Media Library Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "See what you listen to and play music you ask for."
+          }
+        }
+      }
+    },
+    "NSBluetoothAlwaysUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العثور على أجهزة قريبة عليها Veloxity من أجل StarMesh، حتى بلا Wi-Fi."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Findet Geräte mit Veloxity in der Nähe für StarMesh, auch ohne WLAN."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find devices with Veloxity nearby for StarMesh, also without Wi-Fi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar dispositivos cercanos con Veloxity para StarMesh, también sin Wi-Fi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver les appareils Veloxity proches pour StarMesh, même sans Wi-Fi."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "איתור מכשירים קרובים עם Veloxity עבור StarMesh, גם ללא Wi-Fi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovare dispositivi vicini con Veloxity per StarMesh, anche senza Wi-Fi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-FiがなくてもStarMeshで近くのVeloxityのデバイスを見つけます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi 없이도 StarMesh에서 주변의 Veloxity 기기를 찾습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaten met Veloxity in de buurt vinden voor StarMesh, ook zonder wifi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar dispositivos com Veloxity por perto para o StarMesh, mesmo sem Wi-Fi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在 StarMesh 中寻找附近装有 Veloxity 的设备，没有 Wi-Fi 也可以。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於在 StarMesh 中尋找附近裝有 Veloxity 的裝置，沒有 Wi-Fi 也可以。"
+          }
+        }
+      }
+    },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "comment" : "Privacy - Calendars Full Access Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Read your calendar to plan around it, and add or change events when you agree."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقاط صورة لوجبة أو محادثة، أو مسح بطاقة StarMesh."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos für Mahlzeiten oder Unterhaltungen aufnehmen und StarMesh-Karten scannen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo for a meal log or your conversation, or scan someone’s StarMesh card."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer una foto para una comida o conversación, o escanear una tarjeta de StarMesh."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prendre une photo pour un repas ou une conversation, ou scanner une carte StarMesh."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צילום תמונה לארוחה או לשיחה, או סריקת כרטיס StarMesh."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scattare una foto per un pasto o una conversazione, o scansionare una scheda StarMesh."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "食事の記録や会話のために写真を撮り、StarMeshのカードを読み取ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "식사 기록이나 대화에 쓸 사진을 찍고 StarMesh 카드를 스캔합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een foto maken voor een maaltijd of gesprek, of een StarMesh-kaart scannen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar foto para uma refeição ou conversa, ou escanear um cartão StarMesh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于为饮食记录或对话拍照，以及扫描他人的 StarMesh 名片。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於為飲食紀錄或對話拍照，以及掃描他人的 StarMesh 名片。"
+          }
+        }
+      }
+    },
+    "NSContactsUsageDescription" : {
+      "comment" : "Privacy - Contacts Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find people you mention and remind you of their birthdays."
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Privacy - Face ID Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Verify your identity before opening a locked conversation or offline vault."
+          }
+        }
+      }
+    },
+    "NSHealthClinicalHealthRecordsShareUsageDescription" : {
+      "comment" : "Privacy - Health Records Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import allergies and conditions from your clinical records for personal meal suggestions on this device."
+          }
+        }
+      }
+    },
+    "NSHealthShareUsageDescription" : {
+      "comment" : "Privacy - Health Share Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Import measurements and blood type for meal goals, and, if you turn it on, answer questions about your sleep and activity."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "comment" : "Privacy - Health Update Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Health keeps meal and water logs locally and does not write samples to Apple Health."
+          }
+        }
+      }
+    },
+    "NSHomeKitUsageDescription" : {
+      "comment" : "Privacy - HomeKit Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "See your lights and heating, and change them when you agree."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العثور على أجهزة قريبة عليها Veloxity من أجل StarMesh والوصول إلى النماذج على شبكتك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Findet Geräte mit Veloxity in der Nähe für StarMesh und erreicht Modelle in deinem Netzwerk."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find devices with Veloxity nearby for StarMesh, and reach models on your own network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar dispositivos cercanos con Veloxity para StarMesh y llegar a modelos de tu red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver les appareils Veloxity proches pour StarMesh et joindre les modèles de votre réseau."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "איתור מכשירים קרובים עם Veloxity עבור StarMesh וגישה למודלים ברשת שלכם."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovare dispositivi vicini con Veloxity per StarMesh e raggiungere i modelli sulla tua rete."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StarMeshで近くのVeloxityのデバイスを見つけ、自分のネットワーク上のモデルに接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StarMesh에서 주변의 Veloxity 기기를 찾고 내 네트워크의 모델에 연결합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaten met Veloxity in de buurt vinden voor StarMesh en modellen op je eigen netwerk bereiken."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar dispositivos com Veloxity por perto para o StarMesh e acessar modelos na sua rede."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在 StarMesh 中寻找附近装有 Veloxity 的设备，以及连接你自己网络上的模型。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於在 StarMesh 中尋找附近裝有 Veloxity 的裝置，以及連線到你自己網路上的模型。"
+          }
+        }
+      }
+    },
+    "NSLocationAlwaysAndWhenInUseUsageDescription" : {
+      "comment" : "Privacy - Location Always and When In Use Usage Description",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاظ StarMesh بعد أن يغلق iOS تطبيق Veloxity. لا يُطّلع على مكانك ولا يُحفظ ولا يُرسل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StarMesh wieder wecken, nachdem iOS Veloxity beendet hat. Wo du bist, wird weder angesehen noch gespeichert oder gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wake StarMesh again after iOS has closed Veloxity. Where you are is not looked at, stored or sent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Despertar StarMesh después de que iOS cierre Veloxity. El lugar donde estás no se mira, guarda ni envía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réveiller StarMesh après la fermeture de Veloxity par iOS. L’endroit où vous êtes n’est ni regardé, ni enregistré, ni envoyé."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להעיר את StarMesh אחרי ש-iOS סגרה את Veloxity. המקום שבו נמצאים לא נבדק, לא נשמר ולא נשלח."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riattivare StarMesh dopo che iOS ha chiuso Veloxity. Il luogo in cui sei non viene guardato, salvato né inviato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOSがVeloxityを終了したあと、StarMeshを再び起動するために使います。居場所を見たり、保存したり、送信したりしません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS가 Veloxity를 종료한 뒤 StarMesh를 다시 깨우는 데 사용합니다. 내 위치를 보거나 저장하거나 보내지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StarMesh weer wekken nadat iOS Veloxity heeft gesloten. Waar je bent wordt niet bekeken, bewaard of verstuurd."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acordar o StarMesh depois que o iOS encerrar o Veloxity. O lugar onde você está não é visto, guardado nem enviado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在 iOS 关闭 Veloxity 后重新唤醒 StarMesh。不会查看、存储或发送你的位置。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於在 iOS 關閉 Veloxity 後重新喚醒 StarMesh。不會查看、儲存或傳送你的位置。"
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "comment" : "Privacy - Location When In Use Usage Description",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العثور على الأماكن القريبة ومعرفة الطقس في مكانك وحساب وقت المغادرة. وإذا فعّلت ذلك، يستخدمه StarMesh أيضًا ليبقى نشطًا في الخلفية دون الاطلاع على مكانك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in der Nähe finden, das Wetter vor Ort prüfen und die Abfahrtszeit berechnen. Wenn du es einschaltest, bleibt damit auch StarMesh im Hintergrund wach, ohne anzusehen, wo du bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find nearby places, check the weather where you are and work out when to leave. If you turn it on, StarMesh also uses it to stay awake in the background, without looking at where you are."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar lugares cercanos, consultar el tiempo donde estás y calcular cuándo salir. Si lo activas, StarMesh también la usa para seguir activo en segundo plano, sin mirar dónde estás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver des lieux proches, consulter la météo où vous êtes et calculer l’heure de départ. Si vous l’activez, StarMesh s’en sert aussi pour rester actif en arrière-plan, sans regarder où vous êtes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למצוא מקומות קרובים, לבדוק את מזג האוויר במקום ולחשב מתי לצאת. אם מפעילים זאת, גם StarMesh משתמש בו כדי להישאר פעיל ברקע, בלי לבדוק את המיקום."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovare luoghi vicini, controllare il meteo dove sei e calcolare quando partire. Se lo attivi, anche StarMesh la usa per restare attivo in background, senza guardare dove sei."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近くの場所や現在地の天気を調べ、出発時刻を計算します。オンにした場合、StarMeshがバックグラウンドで動き続けるためにも使いますが、居場所は見ません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주변 장소와 현재 위치의 날씨를 확인하고 출발 시간을 계산합니다. 켜면 StarMesh가 백그라운드에서 계속 실행되는 데에도 사용하며, 내 위치는 보지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plekken in de buurt vinden, het weer op je locatie bekijken en berekenen wanneer je moet vertrekken. Als je het aanzet, blijft StarMesh er ook mee actief op de achtergrond, zonder te kijken waar je bent."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar lugares próximos, ver o tempo onde você está e calcular a hora de sair. Se você ativar, o StarMesh também a usa para continuar ativo em segundo plano, sem ver onde você está."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于查找附近的地点、查看你所在位置的天气，以及估算出门时间。如果你开启后台运行，StarMesh 也会用它维持运行，但不会查看你的位置。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於尋找附近的地點、查看你所在位置的天氣，以及估算出門時間。如果你開啟背景運作，StarMesh 也會用它維持運作，但不會查看你的位置。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dictate a message or record audio for an attachment."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription" : {
+      "comment" : "Privacy - Motion Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Know whether you are walking, driving or still, and count your steps."
+          }
+        }
+      }
+    },
+    "NSNearbyInteractionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقيس Veloxity مدى قرب هاتف آخر، ليتمكن شخصان من تبادل بطاقات StarMesh بتقريب هاتفيهما."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity misst, wie nah ein anderes Telefon ist, damit zwei Menschen ihre StarMesh-Karten austauschen können, indem sie die Telefone aneinanderhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity measures how close another phone is, so that two people can exchange StarMesh cards by holding their phones together."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity mide a qué distancia está otro teléfono para que dos personas intercambien tarjetas de StarMesh al juntar sus teléfonos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity mesure la distance d’un autre téléphone pour que deux personnes échangent leurs cartes StarMesh en rapprochant leurs téléphones."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity מודד כמה קרוב טלפון אחר, כדי ששני אנשים יוכלו להחליף כרטיסי StarMesh בהצמדת הטלפונים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity misura la distanza di un altro telefono, così due persone possono scambiarsi le schede StarMesh avvicinando i telefoni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity は相手のスマートフォンとの距離を測り、近づけるだけで StarMesh カードを交換できるようにします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity가 다른 휴대폰과의 거리를 재서, 두 사람이 휴대폰을 맞대면 StarMesh 카드를 주고받을 수 있게 해요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity meet hoe dichtbij een andere telefoon is, zodat twee mensen StarMesh-kaarten kunnen uitwisselen door hun telefoons tegen elkaar te houden."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Veloxity mede a distância de outro telefone para que duas pessoas troquem cartões StarMesh ao encostar os telefones."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity 会测量另一部手机的距离，让两个人把手机靠在一起就能交换 StarMesh 卡片。"
+          }
+        },
+        "zh-Hant-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veloxity 會測量另一支手機的距離，讓兩個人把手機靠在一起就能交換 StarMesh 卡片。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "Privacy - Photo Library Additions Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save the depth artwork you create to your photo library."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "comment" : "Privacy - Photo Library Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose photos for a meal or chat, reopen saved images, and, if you turn it on, search your photos on this device."
+          }
+        }
+      }
+    },
+    "NSRemindersFullAccessUsageDescription" : {
+      "comment" : "Privacy - Reminders Full Access Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Read your reminders to plan with them, and add or finish them when you agree."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "comment" : "Privacy - Speech Recognition Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Transcribe your voice or Apple Watch recording for review, or send it hands-free during a voice conversation. Apple may process speech online."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

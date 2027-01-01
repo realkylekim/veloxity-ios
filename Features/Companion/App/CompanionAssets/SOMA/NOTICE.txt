@@ -1,0 +1,22 @@
+MotionBricks SOMA
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+https://github.com/NVlabs/motionbricks/tree/54fc563aeaaf819a753d72cc9fdc6713989cdd43
+
+mmm_v6_soma_mixed.onnx
+Xythera converted MatMul and Gemm projections in the final pose transformer's
+layers 6–15 to per-channel dynamic INT8 for on-device execution. Other layers
+retain the precision of the source ONNX graph.
+SHA-256 f56119e818b143f5d2df28bdb57ca21d72d8321427f2fe90c20724b37443b086
+
+Original model mmm_v6_soma_fp16.onnx
+Licensed by NVIDIA Corporation under the NVIDIA Open Model Agreement.
+See NVIDIA-Open-Model-Agreement.pdf.
+SHA-256 6c9f78e23decbda8e1cfd1b0cc96980ea4b24b3ca2c808d03b058f48f82fc9ef
+
+soma_bind.f32
+Derived from motionbricks/assets/human/soma_base_skel_minimal_no_root.usd.
+Rig contributions by NVIDIA are licensed under Apache 2.0. See Apache-2.0.txt.
+Changes for Companion include selection and reordering of 30 SOMA joints,
+conversion of world bind matrices from centimetres to metres and binary
+encoding in column-major single precision.
+Source USD SHA-256 4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d

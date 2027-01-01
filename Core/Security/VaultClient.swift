@@ -74,6 +74,9 @@ extension LocalThread {
             if let emoji = row["iosReaction"] as? String, LocalTurn.reactions.contains(emoji) {
                 turn.reaction = emoji
             }
+            if role == "user", let emoji = row["iosDotReaction"] as? String, LocalTurn.reactions.contains(emoji) {
+                turn.dotReaction = emoji
+            }
             turn.bookmarked = bookmarks.contains(id.uuidString.lowercased()); turn.costMicros = row["costMicros"] as? Int
             turn.files = try (row["files"] as? [Object] ?? []).map{ f in
                 guard let fid = (f["id"] as? String).flatMap(UUID.init(uuidString:)),let name = f["name"] as? String else { throw VaultFormat.invalid }
@@ -115,6 +118,7 @@ extension LocalThread {
             v["at"] = turn.at
             v["failed"] = turn.failed
             v["iosReaction"] = turn.reaction
+            v["iosDotReaction"] = turn.dotReaction
             let oldFiles = v["files"] as? [Object] ?? []
             v["files"] = turn.files.map{ f in oldFiles.first{($0["id"] as? String)?.lowercased() == f.id.uuidString.lowercased()} ?? ["id":f.id.uuidString.lowercased(),"name":f.name,"mediaType":f.mime,"size":f.size ?? 0] }
             return v

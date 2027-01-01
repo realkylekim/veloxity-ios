@@ -301,7 +301,7 @@ private final class CommandCell: UITableViewCell {
     func configure(_ item:CommandSuggestion,current:Bool) {
         let accents:[String:UIColor] = ["idea":.systemOrange,"plan":.systemBlue,"study":.systemPink,
                                        "translate":.systemIndigo,"summary":.systemTeal]
-        icon.image = item.plugin?.artwork ?? UIImage(systemName:item.symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.medium))
+        icon.image = item.plugin?.artwork ?? UIImage(icon:item.symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.medium))
         icon.tintColor = accents[item.id] ?? TideTheme.controlAccent.color
         title.text = item.title
         detail.text = item.plugin != nil ? L10n.string("common.command_menu.plugin", table: .common) : L10n.string(item.prompt == nil ? "File" : "Prompt", table: .common)

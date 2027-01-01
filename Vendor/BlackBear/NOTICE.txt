@@ -1,0 +1,11 @@
+OpenFormosa BlackBear-Flash-ASR
+Copyright OpenFormosa Contributors. Apache License 2.0.
+https://github.com/OpenFormosa/blackbear-flash-asr
+https://huggingface.co/OpenFormosa/blackbear-flash-asr
+
+The optional build-time exporter creates a Taiwan Mandarin INT8 ONNX graph
+from an authorized checkpoint. It keeps the mel transform in float32 and
+the original byte-level BPE vocabulary. No external language model or
+Wikipedia-derived language-model data are included.
+The Swift/C++ integration follows the upstream sample-rate conversion,
+CTC frame layout and byte alphabet. See Scripts/BlackBear/prepare.py.

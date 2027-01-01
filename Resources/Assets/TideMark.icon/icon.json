@@ -1,0 +1,97 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "extended-srgb:0.905882,0.439216,0.305882,1",
+      "extended-srgb:0.921569,0.372549,0.211765,1"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 0
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 1
+      }
+    }
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.086275,0.086275,0.086275,1"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Sweep",
+      "layers": [
+        {
+          "image-name": "Needle.svg",
+          "name": "Needle",
+          "glass": true,
+          "opacity": 1,
+          "fill": {
+            "solid": "extended-srgb:1.000000,1.000000,1.000000,1"
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.921569,0.372549,0.211765,1"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Trace.svg",
+          "name": "Trace",
+          "glass": true,
+          "opacity": 0.62,
+          "fill": {
+            "solid": "extended-srgb:1.000000,1.000000,1.000000,1"
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.921569,0.372549,0.211765,1"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Start.svg",
+          "name": "Start",
+          "glass": true,
+          "opacity": 0.38,
+          "fill": {
+            "solid": "extended-srgb:1.000000,1.000000,1.000000,1"
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.921569,0.372549,0.211765,1"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ],
+    "circles": [
+      "watchOS"
+    ]
+  }
+}

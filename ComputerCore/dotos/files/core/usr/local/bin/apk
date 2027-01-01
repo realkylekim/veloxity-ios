@@ -1,0 +1,7 @@
+#!/bin/sh
+# apk as one knows it. What changes the system goes through dot-packages, so nobody has to be the administrator for it.
+if [ "$(id -u)" != 0 ]; then
+  for w in "$@"; do case "$w" in -s|--simulate|-h|--help|-V|--version) exec /sbin/apk "$@" ;; esac; done
+  case "$1" in add|del|upgrade|update|fix) exec doas /usr/bin/dot-packages "$@" ;; esac
+fi
+exec /sbin/apk "$@"

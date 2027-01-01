@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Monitor
+Name[zh_TW]=系統監視器
+Name[zh_CN]=系统监视器
+Name[ja]=モニター
+Name[ko]=모니터
+Name[fr]=Moniteur
+Name[de]=Monitor
+Name[es]=Monitor
+Name[it]=Monitor
+Name[pt]=Monitor
+Name[ru]=Монитор
+Name[ar]=المراقب
+Comment=See what is running
+Exec=dot-terminal -class DotMonitor -T Monitor -e top -d 3
+Icon=dot-monitor
+Categories=System;Monitor;
+StartupWMClass=DotMonitor

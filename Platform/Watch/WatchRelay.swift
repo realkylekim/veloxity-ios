@@ -2,7 +2,7 @@ import WatchConnectivity
 import Speech
 import UIKit
 
-/// Dot commands are live, paired requests only. The separate health channel
+/// Dot commands and tasks are live, paired requests only. The separate health channel
 /// accepts only local, timestamped water pours for deferred delivery.
 final class WatchRelay:NSObject, WCSessionDelegate {
     static let shared = WatchRelay()
@@ -209,6 +209,10 @@ final class WatchRelay:NSObject, WCSessionDelegate {
     }
 
     static func handle(_ request:WristRequest,api:ChatAPI = ChatAPI()) async throws -> WristReply {
+        switch request {
+        case .desk,.hand,.answer,.act,.follow: return await WristDesk.handle(request)
+        default: break
+        }
         guard IntelligencePolicy.current != .onDeviceOnly else { return .init(error:"offline") }
         guard let owner = Service.accountID(try await api.json("auth/me")) else { return .init(error:"login") }
         switch request {
@@ -278,6 +282,7 @@ final class WatchRelay:NSObject, WCSessionDelegate {
                 }
             }
             return reply
+        case .desk,.hand,.answer,.act,.follow: return .init(error:"invalid")
         case let .read(dot,id,offset):
             guard UUID(uuidString:id) != nil else { return .init(error:"missing") }
             if dot == "local" {

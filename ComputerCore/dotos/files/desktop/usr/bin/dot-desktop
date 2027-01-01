@@ -1,0 +1,24 @@
+#!/bin/sh
+# dot-desktop <display> <port> <width> <height>. The password of the screen comes in on the standard input.
+# Started by the system; everything one can see runs as the person `dot`. Stays until the X server ends.
+if [ "$(id -u)" = 0 ]; then
+  rm -rf /tmp/.X*-lock /tmp/.X11-unix /tmp/.ICE-unix; mkdir -p /tmp/.X11-unix /tmp/.ICE-unix /run/dot /run/user/1000; chmod 1777 /tmp /tmp/.X11-unix /tmp/.ICE-unix
+  chown dot:dot /run/dot /run/user/1000; chmod 700 /run/user/1000; rm -f /run/dot/desk
+  exec dot-agent as dot -- /usr/bin/dot-desktop "$@"
+fi
+export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 GTK_A11Y=atspi
+export DISPLAY=:$1 XDG_RUNTIME_DIR=/run/user/1000 LIBGL_ALWAYS_SOFTWARE=1 XCURSOR_THEME=Dot XCURSOR_SIZE=24 GTK_USE_PORTAL=0 GDK_BACKEND=x11
+umask 077; vncpasswd -f > /run/user/1000/pass; umask 022; cd /home/dot
+Xvnc :$1 -geometry $3x$4 -depth 24 -rfbport $2 -localhost -rfbauth /run/user/1000/pass -AlwaysShared -extension GLX -desktop 'Dot OS' >/run/dot/x.log 2>&1 &
+x=$!
+n=0; while [ ! -S /tmp/.X11-unix/X$1 ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done
+# A letter that no key has, as every Chinese one, borrows a free key. There is hardly one, and two letters in a row then share it and
+# come out as the same. The keys for music, brightness and mail, which nobody has here, are given to them.
+xmodmap -pke | awk '$4 ~ /^XF86/ {print "keycode " $2 " ="}' | xmodmap - 2>/dev/null
+printf 'Xcursor.theme: Dot\nXcursor.size: 24\n' | xrdb -nocpp -merge 2>/dev/null
+dot-shell known; dot-shell >/run/dot/shell.log 2>&1 &
+echo $! > /run/dot/shell.pid
+echo ready
+eval $(dbus-launch --sh-syntax)
+{ for k in QT_LINUX_ACCESSIBILITY_ALWAYS_ON GTK_A11Y DISPLAY XDG_RUNTIME_DIR LIBGL_ALWAYS_SOFTWARE XCURSOR_THEME XCURSOR_SIZE GTK_USE_PORTAL GDK_BACKEND DBUS_SESSION_BUS_ADDRESS; do eval "echo \"$k=\$$k\""; done; } > /run/dot/desk
+wait $x; rm -f /run/dot/desk; kill $DBUS_SESSION_BUS_PID 2>/dev/null

@@ -1,0 +1,4 @@
+terminal|Terminal|XTerm|dot-terminal|dot-terminal
+files|Files|Pcmanfm|pcmanfm /home/dot|pcmanfm
+editor|Editor|Mousepad|mousepad|org.xfce.mousepad
+monitor|Monitor|DotMonitor|dot-terminal -class DotMonitor -T Monitor -e top -d 3|dot-monitor

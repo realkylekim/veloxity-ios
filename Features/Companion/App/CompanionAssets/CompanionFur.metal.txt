@@ -1,0 +1,132 @@
+// Appended to NativeCharacter. A strand is one curved camera-facing strip.
+// There is no screen-space pattern or displacement of the painted substrate.
+struct FurRoot {
+    uint4 indices;
+    float4 sample;
+    float4 normal;
+    float4 nap;
+};
+struct FurParameters {
+    float4 tint, rootTint, tipTint, wind, lod;
+};
+static_assert(sizeof(FurRoot)==64 && sizeof(FurParameters)==80, "Plush stream layout");
+
+struct FurRaster {
+    float4 clip [[position]];
+    float3 world;
+    half3 normal;
+    half3 tangent;
+    half4 dye;
+    float3 profile;  // signed transverse distance and physical radius in pixels, root-to-tip fraction
+};
+
+vertex FurRaster companionFurVertex(device const SurfacePoint *points [[buffer(0)]],
+    device const FurRoot *roots [[buffer(1)]], constant Frame &f [[buffer(2)]],
+    constant FurParameters &coat [[buffer(3)]], texture2d<float> color [[texture(0)]],
+    device const float4 *offsets [[buffer(4)]],
+    uint vertexID [[vertex_id]], uint strandID [[instance_id]]) {
+    FurRoot root=roots[strandID];
+    SurfacePoint a=points[root.indices.x],b=points[root.indices.y],c=points[root.indices.z];
+    float3 edge=float3(b.position)-float3(a.position);
+    float3 span=float3(c.position)-float3(a.position);
+    float3 plane=cross(edge,span);
+    if (dot(plane,plane)<1.e-20) return {float4(0,0,-1,1),0.,0.h,0.h,0.h,0.};
+
+    // Rebuild the local orthonormal frame after skinning AND guide deformation.
+    // Stretch changes root spacing but never scales individual fibre lengths.
+    float3 x=normalize(edge),z=normalize(plane);
+    float3x3 basis=float3x3(x,cross(z,x),z);
+    float3 support=float3(a.normal)*(1.-root.sample.x-root.sample.y)
+                  +float3(b.normal)*root.sample.x+float3(c.normal)*root.sample.y;
+    float3 normal=dot(support,support)>1.e-8?normalize(support):basis*root.normal.xyz;
+    float3 point=float3(a.position)+edge*root.sample.x+span*root.sample.y;
+    float2 uv=float2(a.uv)*(1.-root.sample.x-root.sample.y)
+             +float2(b.uv)*root.sample.x+float2(c.uv)*root.sample.y;
+    constexpr sampler atlas(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
+    float4 dye=color.sample(atlas,uv,level(.55+f.world.y*.42));
+    dye.rgb*=coat.tint.rgb*root.sample.z;
+
+    // Cubic groom with tip curl and gravity projected into the moving surface.
+    // Use the analytic tangent both for anisotropic shading and strip expansion.
+    float t=float(vertexID >> 1)/coat.lod.x;
+    dye.rgb*=mix(coat.rootTint.rgb,coat.tipTint.rgb,t);
+    float3 nap=basis*root.nap.xyz;
+    nap-=normal*dot(nap,normal);
+    float3 curl=cross(normal,nap)*root.sample.w;
+    float3 fall=(normal*normal.y-float3(0,1,0))*.095;
+    // Only the free tip feels drag. The base is already constrained by
+    // the posed triangle. Follow the interpolated XPBD deflection, bounded
+    // so fast motion cannot fold a fibre through its substrate.
+    float3 air=coat.wind.xyz*f.world.z;
+    uint tag=root.indices.w;
+    if ((tag & 65535u)!=0u) {
+        float along=float(tag & 65535u)*(5./65535.);
+        uint segment=min(4u,uint(along));
+        uint node=(tag >> 16)*6u+segment;
+        float3 lag=mix(offsets[node].xyz,offsets[node+1].xyz,along-float(segment));
+        air+=lag*min(15.,.26*rsqrt(max(1.e-10,dot(lag,lag))));
+    }
+    fall+=air-normal*dot(normal,air);
+    // The pile lies against the fabric. Keep the derivative consistent with
+    // the bend so the end of the strip does not flip when seen edge-on.
+    float3 path=normal*(.74-.17*t*t)+nap*(.58+.30*t)+curl*(t*(1.-t))+fall*t;
+    float3 tangent=normal*(.74-.51*t*t)+nap*(.58+.60*t)+curl*(t*(2.-3.*t))+fall*(2.*t);
+    float3 world=point+path*(t*root.normal.w);
+    float4 clip=f.viewProjection*float4(world,1.);
+    float4 delta=f.viewProjection*float4(tangent,0.);
+    float2 axis=(delta.xy*clip.w-clip.xy*delta.w)*f.screen.xy;
+    float2 side=float2(-axis.y,axis.x)*rsqrt(max(1.e-12,dot(axis,axis)));
+    float scale=length(float3(f.viewProjection[0].y,f.viewProjection[1].y,f.viewProjection[2].y));
+    float pixelsPerMeter=.5*f.screen.y*scale/max(.035,clip.w);
+    float radius=.5*root.nap.w*coat.lod.y*pixelsPerMeter*(1.-.96*t*t);
+    // Expand by half the reconstruction filter width. The fragment integrates
+    // the true tapered cross section even when less than one pixel wide.
+    float distance=(vertexID & 1u ? 1. : -1.)*(radius+.55);
+    clip.xy+=side*(2.*distance*clip.w)/f.screen.xy;
+    return {clip,world,half3(normal),half3(normalize(tangent)),half4(dye),float3(distance,radius,t)};
+}
+
+fragment half4 companionFurFragment(FurRaster in [[stage_in]], constant Frame &f [[buffer(0)]],
+    constant FurParameters &coat [[buffer(1)]], depth2d<float> shadow [[texture(5)]]) {
+    float d=abs(in.profile.x),r=in.profile.y,t=saturate(in.profile.z);
+    float coverage=saturate(.5+r-d)-saturate(.5-r-d);
+    float3 n=float3(in.normal),v=normalize(f.eyeTime.xyz-in.world);
+    float nv=saturate(dot(n,v));
+    // Fewer fibres overlap on the broad face of the ear. Leave its painted
+    // folds visible there, with more coverage along the rolled edge.
+    float alpha=coverage*float(in.dye.a)*coat.lod.z*(.26+.23*t)*mix(1.23,.68,smoothstep(.14,.87,nv));
+    if (alpha<.003) discard_fragment();
+
+    float3 strand=normalize(float3(in.tangent));
+    float3 k=normalize(f.keyPosition.xyz-in.world);
+    float3 w=normalize(f.windowPosition.xyz-in.world);
+    float3 fill=normalize(f.fillPosition.xyz-in.world);
+    float3 h=normalize(k+v+float3(1.e-7));
+    float nl=dot(n,k);
+    float visible=shadowAmount(f.lightProjection*float4(in.world,1.),shadow,saturate(nl),
+                               min(f.camera.w,1.),.0015*f.levels.w);
+    constant SceneLightingProfile &scene=f.lighting;
+    float3 key=scene.key.w*mix(1.,scene.key.rgb,.87);
+    float3 dye=float3(in.dye.rgb);
+    float3 base=max(0.,mix(float3(dot(dye,float3(.2126,.7152,.0722))),dye,f.art.w));
+    // Ray length through the pile increases for grazing incident angles.
+    float depth=(1.-t)*(1.-t);
+    float attenuation=exp(-.11*depth/(.55+.45*abs(nl)));
+    float cylinder=sqrt(saturate(1.-dot(strand,k)*dot(strand,k)));
+    float diffuse=(.42+.27*cylinder+.17*saturate(nl))*smoothstep(-.79,.80,nl);
+    float sheen=strandLobe(strand,h,n,.09,12.)*(.020+.046*t);
+    float back=saturate(dot(-k,v))*(.35+.65*cylinder);
+    float transmission=coat.lod.w*back*(.28+.72*t);
+    float edge=smoothstep(.22,.97,1.-nv)*saturate(dot(n,w)+.4)*f.levels.z;
+    float3 direct=key*attenuation*(base*diffuse*mix(.34,1.,visible)
+                                  +sqrt(base)*(visible*sheen+transmission));
+    direct+=scene.rim.rgb*scene.rim.w*edge*sqrt(base)*(.024+.080*t);
+    float3 bounce=nprIrradiance(n,f)*f.levels.y;
+    bounce+=scene.fill.rgb*(scene.fill.w*f.levels.x*saturate(.5+.5*dot(n,fill)));
+    bounce+=scene.bounce.rgb*(scene.bounce.w*(.03+.26*saturate(-n.y))*saturate(f.effects.x));
+    float3 indirect=base*bounce*(1.-.08*depth)*mix(.92,1.,visible);
+    int pass=int(f.grade.z);
+    float3 result=pass==1?dye:pass==2?n*.5+.5:pass==3?direct:pass==4?indirect:
+                  pass==5?float3(visible):pass==6?float3(.79):pass==7?swatch(int(coat.tint.w)):direct+indirect;
+    return half4(half3(result*alpha),half(alpha));
+}

@@ -1,7 +1,7 @@
 import UIKit
 
 enum WorkspaceDestination:Hashable {
-    case studio, projects, scheduled, character, workspace, history, rail, files, agents, settings, plugins, newChat, settingsPanel(String), starter(String), thread(String), draft(String)
+    case studio, projects, scheduled, character, workspace, history, rail, files, agents, settings, plugins, prompts, starmesh, newChat, settingsPanel(String), starter(String), thread(String), draft(String)
 }
 
 enum Service {

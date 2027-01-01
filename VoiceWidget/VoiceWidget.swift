@@ -44,7 +44,7 @@ private struct VoiceClock: View {
     var body: some View {
         Group {
             if phase == .paused || phase == .ended {
-                Image(systemName:phase == .paused ? "pause.fill" : "checkmark")
+                Image(icon:phase == .paused ? "pause.fill" : "checkmark")
                     .accessibilityLabel(phase.description)
             } else {
                 Text(start,style:.timer)
@@ -61,8 +61,15 @@ private struct VoiceClock: View {
 @main struct VeloxityWidgets: WidgetBundle {
     var body: some Widget {
         VoiceWidget()
+        AskWidget()
+        TasksWidget()
+        ChatsWidget()
+        AskControl()
+        TalkControl()
+        HandOverControl()
         OxygenTodayWidget()
         OxygenActivityWidget()
+        MeshWidget()
     }
 }
 
@@ -71,7 +78,7 @@ struct VoiceWidget: Widget {
         ActivityConfiguration(for:VoiceActivityAttributes.self) { context in
             let phase:Phase = context.isStale ? .paused : context.state
             HStack(spacing:14) {
-                Image(systemName:phase.symbol)
+                Image(icon:phase.symbol)
                     .font(.title2.weight(.medium))
                     .foregroundStyle(phase.accent)
                     .frame(width:44,height:44)
@@ -93,7 +100,7 @@ struct VoiceWidget: Widget {
             let phase:Phase = context.isStale ? .paused : context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName:phase.symbol).font(.title2).foregroundStyle(phase.accent)
+                    Image(icon:phase.symbol).font(.title2).foregroundStyle(phase.accent)
                         .padding(.leading,8).accessibilityLabel(phase.description)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -108,12 +115,12 @@ struct VoiceWidget: Widget {
                     }.padding(.horizontal,8).padding(.vertical,4)
                 }
             } compactLeading: {
-                Image(systemName:phase.symbol).foregroundStyle(phase.accent).accessibilityLabel(phase.description)
+                Image(icon:phase.symbol).foregroundStyle(phase.accent).accessibilityLabel(phase.description)
             } compactTrailing: {
                 VoiceClock(start:context.attributes.startedAt,phase:phase)
                     .font(.caption.weight(.medium)).frame(width:46,alignment:.trailing)
             } minimal: {
-                Image(systemName:phase.symbol).foregroundStyle(phase.accent).accessibilityLabel(phase.description)
+                Image(icon:phase.symbol).foregroundStyle(phase.accent).accessibilityLabel(phase.description)
             }
             .keylineTint(phase.accent)
         }

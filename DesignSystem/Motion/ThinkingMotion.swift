@@ -11,26 +11,32 @@ final class ThinkingMotion: UIStackView {
     init(ultra: Bool) {
         self.ultra = ultra
         title = label(ultra ? L10n.string("common.thinking_motion.calculating", table: .common) : L10n.string("Thinking", table: .common), .caption)
-        title.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.systemFont(ofSize:ultra ? 17 : 16,weight:ultra ? .regular : .medium))
+        title.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.face(ofSize:ultra ? 17 : 16,weight:ultra ? .regular : .medium))
         title.accessibilityLabel = L10n.string(ultra ? "Ultra Thinking…" : "Thinking…", table: .common)
         title.textColor = .white
         field = ThinkingField(ultra: ultra)
         super.init(frame: .zero)
-        spacing = ultra ? 4 : 10
+        spacing = ultra ? 5 : 8
         // The lamp needs a dark substrate even in light appearance.
         backgroundColor = ultra ? UIColor(white:0.070,alpha:1) : .black
         layer.cornerCurve = .continuous
         isLayoutMarginsRelativeArrangement = true
-        directionalLayoutMargins = .init(top:ultra ? 4 : 6,leading:ultra ? 6 : 12,bottom:ultra ? 4 : 6,trailing:ultra ? 20 : 24)
+        directionalLayoutMargins = .init(top:ultra ? 3 : 6,leading:ultra ? 9 : 11,bottom:ultra ? 3 : 6,trailing:ultra ? 18 : 16)
         setContentHuggingPriority(.required,for:.horizontal)
         alignment = .center
         addArrangedSubview(field)
         addArrangedSubview(title)
+        // One line of text and its margins. A taller row must not stretch the capsule.
+        title.setContentHuggingPriority(.required,for:.vertical)
+        title.setContentCompressionResistancePriority(.required,for:.vertical)
+        let snug = heightAnchor.constraint(equalTo:(ultra ? field : title).heightAnchor,constant:ultra ? 6 : 12)
+        snug.isActive = true
         title.accessibilityIdentifier = ultra ? "thinking-ultra" : "thinking-standard"
         let base = UIColor.black.withAlphaComponent(ultra ? 0.29 : 0.55).cgColor
         light.colors = [base, base, UIColor.black.cgColor, base, base]
         light.startPoint = CGPoint(x: 0, y: 0.5)
         light.endPoint = CGPoint(x: 1, y: 0.5)
+        field.onTick = { [weak self] now in self?.sweep(now) }
         for name in [UIAccessibility.reduceMotionStatusDidChangeNotification,
                      UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification,
                      Notification.Name.NSProcessInfoPowerStateDidChange] {
@@ -66,14 +72,23 @@ final class ThinkingMotion: UIStackView {
               !UIAccessibility.isReduceMotionEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         field.start()
         guard traitCollection.accessibilityContrast != .high else { return }
-        let sweep = CABasicAnimation(keyPath: "locations")
-        sweep.fromValue = [-0.8,-0.58,-0.3,-0.02,1]
-        sweep.toValue = [0,1.02,1.3,1.58,1.8]
-        sweep.duration = ultra ? 1.5 : 1.45
-        sweep.repeatCount = .infinity
-        sweep.beginTime = CACurrentMediaTime() - CACurrentMediaTime().truncatingRemainder(dividingBy: sweep.duration)
         title.layer.mask = light
-        light.add(sweep, forKey: "sweep")
+        sweep(CACurrentMediaTime())
+    }
+
+    /// The same clock moves the dots and the light. A Core Animation sweep was
+    /// dropped whenever the row left the render tree for a moment, which left
+    /// the gradient standing at its default stops: a bright patch mid-word.
+    private func sweep(_ now:Double) {
+        guard title.layer.mask != nil else { return }
+        let length = ultra ? 1.5 : 1.45
+        let t = now.truncatingRemainder(dividingBy:length)/length
+        // Enters before the first letter and leaves after the last one.
+        let center = -0.42 + 1.84*t, reach = 0.42
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        light.locations = [center-reach-1,center-reach,center,center+reach,center+reach+1].map { NSNumber(value:$0) }
+        CATransaction.commit()
     }
 }
 
@@ -81,17 +96,24 @@ private final class ThinkingField: UIView {
     private let ultra: Bool
     private var clock: CADisplayLink?
     private var phase = 0.0
+    var onTick:((Double)->Void)?
+    /// Drawn on the original grid, then scaled to the height of the word.
+    private var grid:CGFloat { ultra ? 60 : 36 }
+    private lazy var side = widthAnchor.constraint(equalToConstant:height)
+    private var height:CGFloat {
+        UIFontMetrics(forTextStyle:.body).scaledValue(for:ultra ? 34 : 20,compatibleWith:traitCollection).rounded()
+    }
 
     init(ultra: Bool) {
         self.ultra = ultra
         super.init(frame: .zero)
         isOpaque = false
         isUserInteractionEnabled = false
-        let size: CGFloat = ultra ? 60 : 36
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: size),
-            heightAnchor.constraint(equalToConstant: size)
-        ])
+        NSLayoutConstraint.activate([side,heightAnchor.constraint(equalTo:widthAnchor)])
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (field: ThinkingField, _) in
+            field.side.constant = field.height
+            field.setNeedsDisplay()
+        }
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (field: ThinkingField, _) in field.setNeedsDisplay() }
     }
 
@@ -114,12 +136,14 @@ private final class ThinkingField: UIView {
 
     @objc private func tick(_ link: CADisplayLink) {
         phase = link.targetTimestamp
+        onTick?(phase)
         setNeedsDisplay()
     }
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         context.translateBy(x: bounds.midX, y: bounds.midY)
+        context.scaleBy(x: bounds.width/grid, y: bounds.height/grid)
         if ultra { drawSphere(context) } else { drawMatrix(context) }
     }
 

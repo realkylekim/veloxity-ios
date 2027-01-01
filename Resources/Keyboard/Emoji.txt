@@ -1,0 +1,1854 @@
+0	😀	grinning
+0	😁	grinning smiling eyes
+0	😂	tears joy
+0	😃	smiling open mouth
+0	😄	smiling open mouth eyes
+0	😅	smiling open mouth cold sweat
+0	😆	smiling open mouth tightly closed eyes
+0	😇	smiling halo
+0	😈	smiling horns
+0	😉	winking
+0	😊	smiling eyes
+0	😋	savouring delicious food
+0	😌	relieved
+0	😍	smiling heart shaped eyes
+0	😎	smiling sunglasses
+0	😏	smirking
+0	😐	neutral
+0	😑	expressionless
+0	😒	unamused
+0	😓	cold sweat
+0	😔	pensive
+0	😕	confused
+0	😖	confounded
+0	😗	kissing
+0	😘	throwing a kiss
+0	😙	kissing smiling eyes
+0	😚	kissing closed eyes
+0	😛	stuck out tongue
+0	😜	stuck out tongue winking eye
+0	😝	stuck out tongue tightly closed eyes
+0	😞	disappointed
+0	😟	worried
+0	😠	angry
+0	😡	pouting
+0	😢	crying
+0	😣	persevering
+0	😤	look triumph
+0	😥	disappointed but relieved
+0	😦	frowning open mouth
+0	😧	anguished
+0	😨	fearful
+0	😩	weary
+0	😪	sleepy
+0	😫	tired
+0	😬	grimacing
+0	😭	loudly crying
+0	😮	open mouth
+0	😯	hushed
+0	😰	open mouth cold sweat
+0	😱	screaming in fear
+0	😲	astonished
+0	😳	flushed
+0	😴	sleeping
+0	😵	dizzy
+0	😶	without mouth
+0	😷	medical mask
+0	😸	grinning cat smiling eyes
+0	😹	cat tears joy
+0	😺	smiling cat open mouth
+0	😻	smiling cat heart shaped eyes
+0	😼	cat wry smile
+0	😽	kissing cat closed eyes
+0	😾	pouting cat
+0	😿	crying cat
+0	🙀	weary cat
+0	🙁	slightly frowning
+0	🙂	slightly smiling
+0	🙃	upside down
+0	🙄	rolling eyes
+0	😮‍💨	open mouth dash
+0	😵‍💫	dizzy
+0	😶‍🌫️	without mouth fog
+0	🙂‍↔️	slightly smiling left right arrow
+0	🙂‍↕️	slightly smiling up down arrow
+0	🤍	heart
+0	🤎	brown heart
+0	🤐	zipper mouth
+0	🤑	money mouth
+0	🤒	thermometer
+0	🤓	nerd
+0	🤔	thinking
+0	🤕	head bandage
+0	🤖	robot
+0	🤗	hugging
+0	🤠	cowboy hat
+0	🤡	clown
+0	🤢	nauseated
+0	🤣	rolling on floor laughing
+0	🤤	drooling
+0	🤥	lying
+0	🤦	palm
+0	🤧	sneezing
+0	🤨	one eyebrow raised
+0	🤩	grinning star eyes
+0	🤪	grinning one large small eye
+0	🤫	finger covering closed lips
+0	🤬	serious symbols covering mouth
+0	🤭	smiling eyes hand covering mouth
+0	🤮	open mouth vomiting
+0	🤯	shocked exploding head
+0	🥰	smiling eyes three hearts
+0	🥱	yawning
+0	🥲	smiling tear
+0	🥳	party horn hat
+0	🥴	uneven eyes wavy mouth
+0	🥵	overheated
+0	🥶	freezing
+0	🥷	ninja
+0	🥸	disguised
+0	🥹	holding back tears
+0	🥺	pleading eyes
+0	🥻	sari
+0	🧐	monocle
+0	🧡	orange heart
+0	🫠	melting
+0	🫡	saluting
+0	🫢	open eyes hand over mouth
+0	🫣	peeking eye
+0	🫤	diagonal mouth
+0	🫥	dotted line
+0	🫦	biting lip
+0	🫧	bubbles
+0	🫨	shaking
+0	🫩	
+0	🫪	
+0	🤦‍♀️	palm female
+0	🤦‍♂️	palm male
+0	👻	ghost
+0	👼	baby angel
+0	👽	extraterrestrial alien
+0	👾	alien monster
+0	👿	imp
+0	💀	skull
+0	💓	beating heart
+0	💔	broken heart
+0	💕	two hearts
+0	💖	sparkling heart
+0	💗	growing heart
+0	💘	heart arrow
+0	💙	blue heart
+0	💚	green heart
+0	💛	yellow heart
+0	💜	purple heart
+0	💝	heart ribbon
+0	💞	revolving hearts
+0	💟	heart decoration
+0	💢	anger
+0	💣	bomb
+0	💤	sleeping
+0	💥	collision
+0	💦	splashing sweat
+0	💨	dash
+0	💩	pile poo
+0	💫	dizzy
+0	💬	speech balloon
+0	💭	thought balloon
+0	💯	hundred points
+0	🖤	heart
+0	🙅	no good gesture
+0	🙆	ok gesture
+0	🙇	person bowing deeply
+0	🙈	see no evil monkey
+0	🙉	hear no evil monkey
+0	🙊	speak no evil monkey
+0	🩵	light blue heart
+0	🩶	grey heart
+0	🩷	pink heart
+0	🙅‍♀️	no good gesture female
+0	🙅‍♂️	no good gesture male
+0	🙆‍♀️	ok gesture female
+0	🙆‍♂️	ok gesture male
+0	🙇‍♀️	person bowing deeply female
+0	🙇‍♂️	person bowing deeply male
+0	☹️	frowning
+0	☺️	smiling
+0	❣️	heart exclamation mark ornament
+0	❤️	heart
+0	❤️‍🔥	heart fire
+0	❤️‍🩹	heart adhesive bandage
+1	🤌	pinched fingers
+1	🤏	pinching hand
+1	🤘	horns
+1	🤙	call me hand
+1	🤚	raised back hand
+1	🤛	left facing fist
+1	🤜	right facing fist
+1	🤝	handshake
+1	🤞	hand index middle fingers crossed
+1	🤟	i love you hand
+1	🤰	pregnant woman
+1	🤱	breast feeding
+1	🤲	palms up together
+1	🤳	selfie
+1	🤴	prince
+1	🤵	man in tuxedo
+1	🤶	mother christmas
+1	🤷	shrug
+1	🤸	person doing cartwheel
+1	🤹	juggling
+1	🦵	leg
+1	🦶	foot
+1	🦷	tooth
+1	🦸	superhero
+1	🦹	supervillain
+1	🦺	safety vest
+1	🦻	ear hearing aid
+1	🧍	standing person
+1	🧎	kneeling person
+1	🧏	deaf person
+1	🧑	adult
+1	🧒	child
+1	🧓	older adult
+1	🧔	bearded person
+1	🧕	person headscarf
+1	🧖	person in steamy room
+1	🧗	person climbing
+1	🧘	person in lotus position
+1	🧙	mage
+1	🧚	fairy
+1	🧛	vampire
+1	🧜	merperson
+1	🧝	elf
+1	🧞	genie
+1	🧟	zombie
+1	🫰	hand index finger thumb crossed
+1	🫱	rightwards hand
+1	🫲	leftwards hand
+1	🫳	palm down hand
+1	🫴	palm up hand
+1	🫵	index pointing at viewer
+1	🫶	heart hands
+1	🫷	leftwards pushing hand
+1	🫸	rightwards pushing hand
+1	🧑‍⚕️	adult staff aesculapius
+1	🧑‍⚖️	adult scales
+1	🧑‍✈️	adult airplane
+1	🧑‍🌾	adult ear rice
+1	🧑‍🍳	adult cooking
+1	🧑‍🎓	adult graduation cap
+1	🧑‍🎤	adult microphone
+1	🧑‍🎨	adult artist palette
+1	🧑‍🏫	adult school
+1	🧑‍🏭	adult factory
+1	🧑‍💻	adult personal computer
+1	🧑‍💼	adult briefcase
+1	🧑‍🔧	adult wrench
+1	🧑‍🔬	adult microscope
+1	🧑‍🚀	adult rocket
+1	🧑‍🚒	adult fire engine
+1	🧑‍🦯	adult probing cane
+1	🧑‍🦼	adult motorized wheelchair
+1	🧑‍🦽	adult manual wheelchair
+1	🧑‍🍼	adult baby bottle
+1	🤵‍♀️	man in tuxedo female
+1	🤵‍♂️	man in tuxedo male
+1	🤷‍♀️	shrug female
+1	🤷‍♂️	shrug male
+1	🤸‍♀️	person doing cartwheel female
+1	🤸‍♂️	person doing cartwheel male
+1	🤹‍♀️	juggling female
+1	🤹‍♂️	juggling male
+1	🦸‍♀️	superhero female
+1	🦸‍♂️	superhero male
+1	🦹‍♀️	supervillain female
+1	🦹‍♂️	supervillain male
+1	🧍‍♀️	standing person female
+1	🧍‍♂️	standing person male
+1	🧎‍♀️	kneeling person female
+1	🧎‍♂️	kneeling person male
+1	🧏‍♀️	deaf person female
+1	🧏‍♂️	deaf person male
+1	🧔‍♀️	bearded person female
+1	🧔‍♂️	bearded person male
+1	🧖‍♀️	person in steamy room female
+1	🧖‍♂️	person in steamy room male
+1	🧗‍♀️	person climbing female
+1	🧗‍♂️	person climbing male
+1	🧘‍♀️	person in lotus position female
+1	🧘‍♂️	person in lotus position male
+1	🧙‍♀️	mage female
+1	🧙‍♂️	mage male
+1	🧚‍♀️	fairy female
+1	🧚‍♂️	fairy male
+1	🧛‍♀️	vampire female
+1	🧛‍♂️	vampire male
+1	🧜‍♀️	merperson female
+1	🧜‍♂️	merperson male
+1	🧝‍♀️	elf female
+1	🧝‍♂️	elf male
+1	🧞‍♀️	genie female
+1	🧞‍♂️	genie male
+1	🧟‍♀️	zombie female
+1	🧟‍♂️	zombie male
+1	🎅	father christmas
+1	🏂	snowboarder
+1	🏃	runner
+1	🏄	surfer
+1	🏊	swimmer
+1	🏋️	weight lifter
+1	🏌️	golfer
+1	👀	eyes
+1	👁️	eye
+1	👂	ear
+1	👃	nose
+1	👄	mouth
+1	👅	tongue
+1	👆	up pointing backhand index
+1	👇	down pointing backhand index
+1	👈	left pointing backhand index
+1	👉	right pointing backhand index
+1	👊	fisted hand
+1	👋	waving hand
+1	👌	ok hand
+1	👍	thumbs up
+1	👎	thumbs down
+1	👏	clapping hands
+1	👐	open hands
+1	👤	bust in silhouette
+1	👥	busts in silhouette
+1	👦	boy
+1	👧	girl
+1	👨	man
+1	👩	woman
+1	👪	family
+1	👫	man woman holding hands
+1	👬	two men holding hands
+1	👭	two women holding hands
+1	👮	police officer
+1	👯	woman bunny ears
+1	👰	bride veil
+1	👱	person blond hair
+1	👲	man gua pi mao
+1	👳	man turban
+1	👴	older man
+1	👵	older woman
+1	👶	baby
+1	👷	construction worker
+1	👸	princess
+1	💁	information desk person
+1	💂	guardsman
+1	💃	dancer
+1	💄	lipstick
+1	💅	nail polish
+1	💆	massage
+1	💇	haircut
+1	💏	kiss
+1	💑	couple heart
+1	💪	flexed biceps
+1	🕴️	man in business suit levitating
+1	🕵️	sleuth or spy
+1	🕶️	dark sunglasses
+1	🕷️	spider
+1	🕸️	spider web
+1	🕹️	joystick
+1	🕺	man dancing
+1	🖐️	raised hand fingers splayed
+1	🖕	reversed hand middle finger extended
+1	🖖	raised hand part between middle ring fingers
+1	🙋	happy person raising one hand
+1	🙌	person raising both hands in celebration
+1	🙍	person frowning
+1	🙎	person pouting
+1	🙏	person folded hands
+1	🚣	rowboat
+1	🚴	bicyclist
+1	🚵	mountain bicyclist
+1	🚶	pedestrian
+1	🛀	bath
+1	🛁	bathtub
+1	🛂	passport control
+1	🛃	customs
+1	🛄	baggage claim
+1	🛅	left luggage
+1	🛋️	couch lamp
+1	🛌	sleeping accommodation
+1	🫂	people hugging
+1	🫃	pregnant man
+1	🫄	pregnant person
+1	🫅	person crown
+1	🫆	
+1	👨‍⚕️	man staff aesculapius
+1	👨‍⚖️	man scales
+1	👨‍✈️	man airplane
+1	👨‍🌾	man ear rice
+1	👨‍🍳	man cooking
+1	👨‍🎓	man graduation cap
+1	👨‍🎤	man microphone
+1	👨‍🎨	man artist palette
+1	👨‍🏫	man school
+1	👨‍🏭	man factory
+1	👨‍💻	man personal computer
+1	👨‍💼	man briefcase
+1	👨‍🔧	man wrench
+1	👨‍🔬	man microscope
+1	👨‍🚀	man rocket
+1	👨‍🚒	man fire engine
+1	👨‍🦯	man probing cane
+1	👨‍🦼	man motorized wheelchair
+1	👨‍🦽	man manual wheelchair
+1	👨‍🍼	man baby bottle
+1	👩‍⚕️	woman staff aesculapius
+1	👩‍⚖️	woman scales
+1	👩‍✈️	woman airplane
+1	👩‍🌾	woman ear rice
+1	👩‍🍳	woman cooking
+1	👩‍🎓	woman graduation cap
+1	👩‍🎤	woman microphone
+1	👩‍🎨	woman artist palette
+1	👩‍🏫	woman school
+1	👩‍🏭	woman factory
+1	👩‍💻	woman personal computer
+1	👩‍💼	woman briefcase
+1	👩‍🔧	woman wrench
+1	👩‍🔬	woman microscope
+1	👩‍🚀	woman rocket
+1	👩‍🚒	woman fire engine
+1	👩‍🦯	woman probing cane
+1	👩‍🦼	woman motorized wheelchair
+1	👩‍🦽	woman manual wheelchair
+1	👩‍🍼	woman baby bottle
+1	🏃‍♀️	runner female
+1	🏃‍♂️	runner male
+1	🏄‍♀️	surfer female
+1	🏄‍♂️	surfer male
+1	🏊‍♀️	swimmer female
+1	🏊‍♂️	swimmer male
+1	🏋️‍♀️	weight lifter female
+1	🏋️‍♂️	weight lifter male
+1	🏌️‍♀️	golfer female
+1	🏌️‍♂️	golfer male
+1	👮‍♀️	police officer female
+1	👮‍♂️	police officer male
+1	👯‍♀️	woman bunny ears female
+1	👯‍♂️	woman bunny ears male
+1	👰‍♀️	bride veil female
+1	👰‍♂️	bride veil male
+1	👱‍♀️	person blond hair female
+1	👱‍♂️	person blond hair male
+1	👳‍♀️	man turban female
+1	👳‍♂️	man turban male
+1	👷‍♀️	construction worker female
+1	👷‍♂️	construction worker male
+1	💁‍♀️	information desk person female
+1	💁‍♂️	information desk person male
+1	💂‍♀️	guardsman female
+1	💂‍♂️	guardsman male
+1	💆‍♀️	massage female
+1	💆‍♂️	massage male
+1	💇‍♀️	haircut female
+1	💇‍♂️	haircut male
+1	🕵️‍♀️	sleuth or spy female
+1	🕵️‍♂️	sleuth or spy male
+1	🙋‍♀️	happy person raising one hand female
+1	🙋‍♂️	happy person raising one hand male
+1	🙍‍♀️	person frowning female
+1	🙍‍♂️	person frowning male
+1	🙎‍♀️	person pouting female
+1	🙎‍♂️	person pouting male
+1	🚣‍♀️	rowboat female
+1	🚣‍♂️	rowboat male
+1	🚴‍♀️	bicyclist female
+1	🚴‍♂️	bicyclist male
+1	🚵‍♀️	mountain bicyclist female
+1	🚵‍♂️	mountain bicyclist male
+1	🚶‍♀️	pedestrian female
+1	🚶‍♂️	pedestrian male
+1	👨‍👩‍👧	man woman girl
+1	👨‍👩‍👦	man woman boy
+1	👨‍👩‍👧‍👦	man woman girl boy
+1	👩‍❤️‍👨	woman heart man
+1	👁️‍🗨️	eye left speech bubble
+1	☝️	up pointing index
+1	⛹️	person ball
+1	✊	raised fist
+1	✋	raised hand
+1	✌️	victory hand
+1	✍️	writing hand
+1	⛹️‍♀️	person ball female
+1	⛹️‍♂️	person ball male
+2	🥀	wilted flower
+2	🦀	crab
+2	🦁	lion
+2	🦂	scorpion
+2	🦃	turkey
+2	🦄	unicorn
+2	🦅	eagle
+2	🦆	duck
+2	🦇	bat
+2	🦈	shark
+2	🦉	owl
+2	🦊	fox
+2	🦋	butterfly
+2	🦌	deer
+2	🦍	gorilla
+2	🦎	lizard
+2	🦏	rhinoceros
+2	🦐	shrimp
+2	🦑	squid
+2	🦒	giraffe
+2	🦓	zebra
+2	🦔	hedgehog
+2	🦕	sauropod
+2	🦖	t rex
+2	🦗	cricket
+2	🦘	kangaroo
+2	🦙	llama
+2	🦚	peacock
+2	🦛	hippopotamus
+2	🦜	parrot
+2	🦝	raccoon
+2	🦞	lobster
+2	🦟	mosquito
+2	🦠	microbe
+2	🦡	badger
+2	🦢	swan
+2	🦣	mammoth
+2	🦤	dodo
+2	🦥	sloth
+2	🦦	otter
+2	🦧	orangutan
+2	🦨	skunk
+2	🦩	flamingo
+2	🦪	oyster
+2	🦫	beaver
+2	🦬	bison
+2	🦭	seal
+2	🦮	guide dog
+2	🌀	cyclone
+2	🌁	foggy
+2	🌂	closed umbrella
+2	🌃	night stars
+2	🌄	sunrise over mountains
+2	🌅	sunrise
+2	🌆	cityscape at dusk
+2	🌇	sunset over buildings
+2	🌈	rainbow
+2	🌉	bridge at night
+2	🌊	water wave
+2	🌋	volcano
+2	🌌	milky way
+2	🌍	earth globe europe africa
+2	🌎	earth globe americas
+2	🌏	earth globe asia australia
+2	🌐	globe meridians
+2	🌑	new moon
+2	🌒	waxing crescent moon
+2	🌓	first quarter moon
+2	🌔	waxing gibbous moon
+2	🌕	full moon
+2	🌖	waning gibbous moon
+2	🌗	last quarter moon
+2	🌘	waning crescent moon
+2	🌙	crescent moon
+2	🌚	new moon
+2	🌛	first quarter moon
+2	🌜	last quarter moon
+2	🌝	full moon
+2	🌞	sun
+2	🌟	glowing star
+2	🌠	shooting star
+2	🌡️	thermometer
+2	🌤️	sun small cloud
+2	🌥️	sun behind cloud
+2	🌦️	sun behind cloud rain
+2	🌧️	cloud rain
+2	🌨️	cloud snow
+2	🌩️	cloud lightning
+2	🌪️	cloud tornado
+2	🌫️	fog
+2	🌬️	wind blowing
+2	🌱	seedling
+2	🌲	evergreen tree
+2	🌳	deciduous tree
+2	🌴	palm tree
+2	🌵	cactus
+2	🌶️	hot pepper
+2	🌷	tulip
+2	🌸	cherry blossom
+2	🌹	rose
+2	🌺	hibiscus
+2	🌻	sunflower
+2	🌼	blossom
+2	🌽	ear maize
+2	🌾	ear rice
+2	🌿	herb
+2	🍀	four leaf clover
+2	🍁	maple leaf
+2	🍂	fallen leaf
+2	🍃	leaf fluttering in wind
+2	🍄	mushroom
+2	🐀	rat
+2	🐁	mouse
+2	🐂	ox
+2	🐃	water buffalo
+2	🐄	cow
+2	🐅	tiger
+2	🐆	leopard
+2	🐇	rabbit
+2	🐈	cat
+2	🐉	dragon
+2	🐊	crocodile
+2	🐋	whale
+2	🐌	snail
+2	🐍	snake
+2	🐎	horse
+2	🐏	ram
+2	🐐	goat
+2	🐑	sheep
+2	🐒	monkey
+2	🐓	rooster
+2	🐔	chicken
+2	🐕	dog
+2	🐖	pig
+2	🐗	boar
+2	🐘	elephant
+2	🐙	octopus
+2	🐚	spiral shell
+2	🐛	bug
+2	🐜	ant
+2	🐝	honeybee
+2	🐞	lady beetle
+2	🐟	fish
+2	🐠	tropical fish
+2	🐡	blowfish
+2	🐢	turtle
+2	🐣	hatching chick
+2	🐤	baby chick
+2	🐥	front facing baby chick
+2	🐦	bird
+2	🐧	penguin
+2	🐨	koala
+2	🐩	poodle
+2	🐪	dromedary camel
+2	🐫	bactrian camel
+2	🐬	dolphin
+2	🐭	mouse
+2	🐮	cow
+2	🐯	tiger
+2	🐰	rabbit
+2	🐱	cat
+2	🐲	dragon
+2	🐳	spouting whale
+2	🐴	horse
+2	🐵	monkey
+2	🐶	dog
+2	🐷	pig
+2	🐸	frog
+2	🐹	hamster
+2	🐺	wolf
+2	🐻	bear
+2	🐼	panda
+2	🐽	pig nose
+2	🐾	paw prints
+2	🐿️	chipmunk
+2	💐	bouquet
+2	💧	droplet
+2	🔥	fire
+2	🪰	fly
+2	🪱	worm
+2	🪲	beetle
+2	🪳	cockroach
+2	🪴	potted plant
+2	🪵	wood
+2	🪶	feather
+2	🪷	lotus
+2	🪸	coral
+2	🪹	empty nest
+2	🪺	nest eggs
+2	🪻	hyacinth
+2	🪼	jellyfish
+2	🪽	wing
+2	🪾	
+2	🪿	goose
+2	🫎	moose
+2	🫏	donkey
+2	🐻‍❄️	bear snowflake
+2	🐈‍⬛	cat large square
+2	🐕‍🦺	dog safety vest
+2	☀️	sun rays
+2	☁️	cloud
+2	☂️	umbrella
+2	☃️	snowman
+2	☄️	comet
+2	☔	umbrella rain drops
+2	☘️	shamrock
+2	⚡	high voltage
+2	⛄	snowman without snow
+2	⛅	sun behind cloud
+2	⛈️	thunder cloud rain
+2	✨	sparkles
+2	❄️	snowflake
+2	⭐	medium star
+3	🥂	clinking glasses
+3	🥃	tumbler glass
+3	🥄	spoon
+3	🥐	croissant
+3	🥑	avocado
+3	🥒	cucumber
+3	🥓	bacon
+3	🥔	potato
+3	🥕	carrot
+3	🥖	baguette bread
+3	🥗	green salad
+3	🥘	shallow pan food
+3	🥙	stuffed flatbread
+3	🥚	egg
+3	🥛	glass milk
+3	🥜	peanuts
+3	🥝	kiwifruit
+3	🥞	pancakes
+3	🥟	dumpling
+3	🥠	fortune cookie
+3	🥡	takeout box
+3	🥢	chopsticks
+3	🥣	bowl spoon
+3	🥤	cup straw
+3	🥥	coconut
+3	🥦	broccoli
+3	🥧	pie
+3	🥨	pretzel
+3	🥩	cut meat
+3	🥪	sandwich
+3	🥫	canned food
+3	🥬	leafy green
+3	🥭	mango
+3	🥮	moon cake
+3	🥯	bagel
+3	🧀	cheese wedge
+3	🧁	cupcake
+3	🧂	salt shaker
+3	🧃	beverage box
+3	🧄	garlic
+3	🧅	onion
+3	🧆	falafel
+3	🧇	waffle
+3	🧈	butter
+3	🧉	mate drink
+3	🧊	ice cube
+3	🧋	bubble tea
+3	🌭	hot dog
+3	🌮	taco
+3	🌯	burrito
+3	🌰	chestnut
+3	🍅	tomato
+3	🍆	aubergine
+3	🍇	grapes
+3	🍈	melon
+3	🍉	watermelon
+3	🍊	tangerine
+3	🍋	lemon
+3	🍌	banana
+3	🍍	pineapple
+3	🍎	red apple
+3	🍏	green apple
+3	🍐	pear
+3	🍑	peach
+3	🍒	cherries
+3	🍓	strawberry
+3	🍔	hamburger
+3	🍕	slice pizza
+3	🍖	meat on bone
+3	🍗	poultry leg
+3	🍘	rice cracker
+3	🍙	rice ball
+3	🍚	cooked rice
+3	🍛	curry rice
+3	🍜	steaming bowl
+3	🍝	spaghetti
+3	🍞	bread
+3	🍟	french fries
+3	🍠	roasted sweet potato
+3	🍡	dango
+3	🍢	oden
+3	🍣	sushi
+3	🍤	fried shrimp
+3	🍥	fish cake swirl design
+3	🍦	soft ice cream
+3	🍧	shaved ice
+3	🍨	ice cream
+3	🍩	doughnut
+3	🍪	cookie
+3	🍫	chocolate bar
+3	🍬	candy
+3	🍭	lollipop
+3	🍮	custard
+3	🍯	honey pot
+3	🍰	shortcake
+3	🍱	bento box
+3	🍲	pot food
+3	🍳	cooking
+3	🍴	fork knife
+3	🍵	teacup without handle
+3	🍶	sake bottle cup
+3	🍷	wine glass
+3	🍸	cocktail glass
+3	🍹	tropical drink
+3	🍺	beer mug
+3	🍻	clinking beer mugs
+3	🍼	baby bottle
+3	🍽️	fork knife plate
+3	🍾	bottle popping cork
+3	🍿	popcorn
+3	🎂	birthday cake
+3	🫐	blueberries
+3	🫑	bell pepper
+3	🫒	olive
+3	🫓	flatbread
+3	🫔	tamale
+3	🫕	fondue
+3	🫖	teapot
+3	🫗	pouring liquid
+3	🫘	beans
+3	🫙	jar
+3	🫚	ginger root
+3	🫛	pea pod
+3	🫜	
+3	🫝	
+3	🫟	
+3	☕	hot beverage
+4	🤺	fencer
+4	🤼	wrestlers
+4	🤽	water polo
+4	🤾	handball
+4	🤿	diving mask
+4	🥅	goal net
+4	🥇	first place medal
+4	🥈	second place medal
+4	🥉	third place medal
+4	🥊	boxing glove
+4	🥋	martial arts uniform
+4	🥌	curling stone
+4	🥍	lacrosse stick ball
+4	🥎	softball
+4	🥏	flying disc
+4	🧩	jigsaw puzzle piece
+4	🤼‍♀️	wrestlers female
+4	🤼‍♂️	wrestlers male
+4	🤽‍♀️	water polo female
+4	🤽‍♂️	water polo male
+4	🤾‍♀️	handball female
+4	🤾‍♂️	handball male
+4	🀄	mahjong tile red dragon
+4	🃏	playing card joker
+4	🎀	ribbon
+4	🎁	wrapped present
+4	🎃	jack o lantern
+4	🎄	christmas tree
+4	🎆	fireworks
+4	🎇	firework sparkler
+4	🎈	balloon
+4	🎉	party popper
+4	🎊	confetti ball
+4	🎋	tanabata tree
+4	🎍	pine decoration
+4	🎎	japanese dolls
+4	🎏	carp streamer
+4	🎐	wind chime
+4	🎑	moon viewing ceremony
+4	🎒	school satchel
+4	🎓	graduation cap
+4	🎖️	military medal
+4	🎗️	reminder ribbon
+4	🎙️	studio microphone
+4	🎚️	level slider
+4	🎛️	control knobs
+4	🎞️	film frames
+4	🎟️	admission tickets
+4	🎤	microphone
+4	🎥	movie camera
+4	🎦	cinema
+4	🎧	headphone
+4	🎨	artist palette
+4	🎩	top hat
+4	🎪	circus tent
+4	🎫	ticket
+4	🎬	clapper board
+4	🎭	performing arts
+4	🎮	video game
+4	🎯	direct hit
+4	🎰	slot machine
+4	🎱	billiards
+4	🎲	game die
+4	🎳	bowling
+4	🎴	flower playing cards
+4	🎵	musical note
+4	🎶	multiple musical notes
+4	🎷	saxophone
+4	🎸	guitar
+4	🎹	musical keyboard
+4	🎺	trumpet
+4	🎻	violin
+4	🎼	musical score
+4	🎽	running shirt sash
+4	🎾	tennis racquet ball
+4	🎿	ski boot
+4	🏀	basketball hoop
+4	🏅	sports medal
+4	🏆	trophy
+4	🏇	horse racing
+4	🏈	american football
+4	🏉	rugby football
+4	🏍️	racing motorcycle
+4	🏎️	racing car
+4	🏏	cricket bat ball
+4	🏐	volleyball
+4	🏑	field hockey stick ball
+4	🏒	ice hockey stick puck
+4	🏓	table tennis paddle ball
+4	🏸	badminton racquet shuttlecock
+4	🏹	bow arrow
+4	🏺	amphora
+4	🩰	ballet shoes
+4	🩱	one piece swimsuit
+4	🪀	yo
+4	🪁	kite
+4	🪂	parachute
+4	🪃	boomerang
+4	🪄	magic wand
+4	🪅	pinata
+4	🪆	nesting dolls
+4	🪇	maracas
+4	🪈	flute
+4	♟️	chess pawn
+4	♠️	spade suit
+4	♣️	club suit
+4	♥️	heart suit
+4	♦️	diamond suit
+4	♨️	hot springs
+4	⚽	soccer ball
+4	⚾	baseball
+5	🎠	carousel horse
+5	🎡	ferris wheel
+5	🎢	roller coaster
+5	🎣	fishing pole fish
+5	🏔️	snow capped mountain
+5	🏕️	camping
+5	🏖️	beach umbrella
+5	🏗️	building construction
+5	🏘️	house buildings
+5	🏙️	cityscape
+5	🏚️	derelict house building
+5	🏛️	classical building
+5	🏜️	desert
+5	🏝️	desert island
+5	🏞️	national park
+5	🏟️	stadium
+5	🏠	house building
+5	🏡	house garden
+5	🏢	office building
+5	🏣	japanese post office
+5	🏤	european post office
+5	🏥	hospital
+5	🏦	bank
+5	🏧	automated teller machine
+5	🏨	hotel
+5	🏩	love hotel
+5	🏪	convenience store
+5	🏫	school
+5	🏬	department store
+5	🏭	factory
+5	🏮	izakaya lantern
+5	🏯	japanese castle
+5	🏰	european castle
+5	🗺️	world map
+5	🗻	mount fuji
+5	🗼	tokyo tower
+5	🗽	statue liberty
+5	🗾	silhouette japan
+5	🗿	moyai
+5	🚀	rocket
+5	🚁	helicopter
+5	🚂	steam locomotive
+5	🚃	railway car
+5	🚄	high speed train
+5	🚅	high speed train bullet nose
+5	🚆	train
+5	🚇	metro
+5	🚈	light rail
+5	🚉	station
+5	🚊	tram
+5	🚋	tram car
+5	🚌	bus
+5	🚍	oncoming bus
+5	🚎	trolleybus
+5	🚏	bus stop
+5	🚐	minibus
+5	🚑	ambulance
+5	🚒	fire engine
+5	🚓	police car
+5	🚔	oncoming police car
+5	🚕	taxi
+5	🚖	oncoming taxi
+5	🚗	automobile
+5	🚘	oncoming automobile
+5	🚙	recreational vehicle
+5	🚚	delivery truck
+5	🚛	articulated lorry
+5	🚜	tractor
+5	🚝	monorail
+5	🚞	mountain railway
+5	🚟	suspension railway
+5	🚠	mountain cableway
+5	🚡	aerial tramway
+5	🚢	ship
+5	🚤	speedboat
+5	🚥	horizontal traffic light
+5	🚦	vertical traffic light
+5	🚧	construction
+5	🚨	police cars revolving light
+5	🚪	door
+5	🚫	no entry
+5	🚬	smoking
+5	🚭	no smoking
+5	🚮	put litter in its place
+5	🚯	do not litter
+5	🚰	potable water
+5	🚱	non potable water
+5	🚲	bicycle
+5	🚳	no bicycles
+5	🛠️	hammer wrench
+5	🛡️	shield
+5	🛢️	oil drum
+5	🛣️	motorway
+5	🛤️	railway track
+5	🛥️	motor boat
+5	🛩️	small airplane
+5	🛫	airplane departure
+5	🛬	airplane arriving
+5	🛰️	satellite
+5	🛳️	passenger ship
+5	🛴	scooter
+5	🛵	motor scooter
+5	🛶	canoe
+5	🛷	sled
+5	🛸	flying saucer
+5	🛹	skateboard
+5	🛺	auto rickshaw
+5	🛻	pickup truck
+5	🛼	roller skate
+5	⛪	church
+5	⛰️	mountain
+5	⛱️	umbrella on ground
+5	⛲	fountain
+5	⛳	flag in hole
+5	⛴️	ferry
+5	⛵	sailboat
+5	⛷️	skier
+5	⛸️	ice skate
+5	⛺	tent
+5	⛽	fuel pump
+5	✈️	airplane
+6	🥼	lab coat
+6	🥽	goggles
+6	🥾	hiking boot
+6	🥿	flat shoe
+6	🦯	probing cane
+6	🧠	brain
+6	🧢	billed cap
+6	🧣	scarf
+6	🧤	gloves
+6	🧥	coat
+6	🧦	socks
+6	🧧	red gift envelope
+6	🧨	firecracker
+6	🧪	test tube
+6	🧫	petri dish
+6	🧬	dna double helix
+6	🧭	compass
+6	🧮	abacus
+6	🧯	fire extinguisher
+6	🧰	toolbox
+6	🧱	brick
+6	🧲	magnet
+6	🧳	luggage
+6	🧴	lotion bottle
+6	🧵	spool thread
+6	🧶	ball yarn
+6	🧷	safety pin
+6	🧸	teddy bear
+6	🧹	broom
+6	🧺	basket
+6	🧻	roll paper
+6	🧼	bar soap
+6	🧽	sponge
+6	🧾	receipt
+6	🧿	nazar amulet
+6	👑	crown
+6	👒	womans hat
+6	👓	eyeglasses
+6	👔	necktie
+6	👕	t shirt
+6	👖	jeans
+6	👗	dress
+6	👘	kimono
+6	👙	bikini
+6	👚	womans clothes
+6	👛	purse
+6	👜	handbag
+6	👝	pouch
+6	👞	mans shoe
+6	👟	athletic shoe
+6	👠	high heeled shoe
+6	👡	womans sandal
+6	👢	womans boots
+6	👣	footprints
+6	💈	barber pole
+6	💉	syringe
+6	💊	pill
+6	💋	kiss mark
+6	💌	love
+6	💍	ring
+6	💎	gem stone
+6	💰	money bag
+6	💱	currency exchange
+6	💲	dollar
+6	💳	credit card
+6	💴	banknote yen
+6	💵	banknote dollar
+6	💶	banknote euro
+6	💷	banknote pound
+6	💸	money wings
+6	💺	seat
+6	💻	personal computer
+6	💼	briefcase
+6	💽	minidisc
+6	💾	floppy disk
+6	💿	optical disc
+6	📀	dvd
+6	📁	file folder
+6	📂	open file folder
+6	📃	page curl
+6	📄	page facing up
+6	📅	calendar
+6	📆	tear off calendar
+6	📇	card index
+6	📈	chart upwards trend
+6	📉	chart downwards trend
+6	📊	bar chart
+6	📋	clipboard
+6	📌	pushpin
+6	📍	round pushpin
+6	📎	paperclip
+6	📏	straight ruler
+6	📐	triangular ruler
+6	📑	bookmark tabs
+6	📒	ledger
+6	📓	notebook
+6	📔	notebook decorative cover
+6	📕	closed book
+6	📖	open book
+6	📗	green book
+6	📘	blue book
+6	📙	orange book
+6	📚	books
+6	📛	name badge
+6	📜	scroll
+6	📝	memo
+6	📞	telephone receiver
+6	📟	pager
+6	📠	fax machine
+6	📡	satellite antenna
+6	📢	public address loudspeaker
+6	📣	cheering megaphone
+6	📤	outbox tray
+6	📥	inbox tray
+6	📦	package
+6	📧	e mail
+6	📨	incoming envelope
+6	📩	envelope downwards arrow above
+6	📪	closed mailbox lowered flag
+6	📫	closed mailbox raised flag
+6	📬	open mailbox raised flag
+6	📭	open mailbox lowered flag
+6	📮	postbox
+6	📯	postal horn
+6	📰	newspaper
+6	📱	mobile phone
+6	📲	mobile phone rightwards arrow at left
+6	📳	vibration mode
+6	📴	mobile phone off
+6	📷	camera
+6	📸	camera flash
+6	📹	video camera
+6	📺	television
+6	📻	radio
+6	📼	videocassette
+6	📽️	film projector
+6	📿	prayer beads
+6	🔇	speaker cancellation stroke
+6	🔈	speaker
+6	🔉	speaker one sound wave
+6	🔊	speaker three sound waves
+6	🔋	battery
+6	🔌	electric plug
+6	🔍	left pointing magnifying glass
+6	🔎	right pointing magnifying glass
+6	🔏	lock ink pen
+6	🔐	closed lock key
+6	🔑	key
+6	🔒	lock
+6	🔓	open lock
+6	🔔	bell
+6	🔕	bell cancellation stroke
+6	🔖	bookmark
+6	🔦	electric torch
+6	🔧	wrench
+6	🔨	hammer
+6	🔩	nut bolt
+6	🔪	hocho
+6	🔫	pistol
+6	🔬	microscope
+6	🔭	telescope
+6	🔮	crystal ball
+6	🕎	menorah nine branches
+6	🕐	clock one oclock
+6	🕑	clock two oclock
+6	🕒	clock three oclock
+6	🕓	clock four oclock
+6	🕔	clock five oclock
+6	🕕	clock six oclock
+6	🕖	clock seven oclock
+6	🕗	clock eight oclock
+6	🕘	clock nine oclock
+6	🕙	clock ten oclock
+6	🕚	clock eleven oclock
+6	🕛	clock twelve oclock
+6	🕜	clock one thirty
+6	🕝	clock two thirty
+6	🕞	clock three thirty
+6	🕟	clock four thirty
+6	🕠	clock five thirty
+6	🕡	clock six thirty
+6	🕢	clock seven thirty
+6	🕣	clock eight thirty
+6	🕤	clock nine thirty
+6	🕥	clock ten thirty
+6	🕦	clock eleven thirty
+6	🕧	clock twelve thirty
+6	🕯️	candle
+6	🕰️	mantelpiece clock
+6	🕳️	hole
+6	🖇️	linked paperclips
+6	🖊️	lower left ballpoint pen
+6	🖋️	lower left fountain pen
+6	🖌️	lower left paintbrush
+6	🖍️	lower left crayon
+6	🖥️	desktop computer
+6	🖨️	printer
+6	🖱️	three button mouse
+6	🖲️	trackball
+6	🖼️	frame picture
+6	🗂️	card index dividers
+6	🗃️	card file box
+6	🗄️	file cabinet
+6	🗑️	wastebasket
+6	🗒️	spiral note pad
+6	🗓️	spiral calendar pad
+6	🗜️	compression
+6	🗝️	old key
+6	🗞️	rolled up newspaper
+6	🗡️	dagger knife
+6	🛍️	shopping bags
+6	🛎️	bellhop bell
+6	🛏️	bed
+6	🛒	shopping trolley
+6	🩲	briefs
+6	🩳	shorts
+6	🩴	thong sandal
+6	🩸	drop blood
+6	🩹	adhesive bandage
+6	🩺	stethoscope
+6	🩻	x ray
+6	🩼	crutch
+6	🪉	
+6	🪊	
+6	🪋	
+6	🪌	
+6	🪍	
+6	🪎	
+6	🪏	
+6	🪐	ringed planet
+6	🪑	chair
+6	🪒	razor
+6	🪓	axe
+6	🪔	diya lamp
+6	🪕	banjo
+6	🪖	military helmet
+6	🪗	accordion
+6	🪘	long drum
+6	🪙	coin
+6	🪚	carpentry saw
+6	🪛	screwdriver
+6	🪜	ladder
+6	🪝	hook
+6	🪞	mirror
+6	🪟	window
+6	🪠	plunger
+6	🪡	sewing needle
+6	🪢	knot
+6	🪣	bucket
+6	🪤	mouse trap
+6	🪥	toothbrush
+6	🪦	headstone
+6	🪧	placard
+6	🪨	rock
+6	🪩	mirror ball
+6	🪪	identification card
+6	🪫	low battery
+6	🪬	hamsa
+6	🪭	folding hand fan
+6	🪮	hair pick
+6	🪯	khanda
+6	⌚	watch
+6	⌛	hourglass
+6	⌨️	keyboard
+6	⏰	alarm clock
+6	⏱️	stopwatch
+6	⏲️	timer clock
+6	⏳	hourglass flowing sand
+6	☎️	telephone
+6	⚒️	hammer pick
+6	⚓	anchor
+6	⚔️	crossed swords
+6	⚕️	staff aesculapius
+6	⚖️	scales
+6	⚗️	alembic
+6	⚙️	gear
+6	⚰️	coffin
+6	⚱️	funeral urn
+6	✂️	scissors
+6	✉️	envelope
+6	✏️	pencil
+6	✒️	nib
+7	🎌	crossed flags
+7	🏁	chequered flag
+7	🏳️	waving flag
+7	🏴	waving flag
+7	🚩	triangular flag on post
+7	🏳️‍🌈	waving flag rainbow
+7	🏴‍☠️	waving flag skull crossbones
+7	🇦🇨	a c
+7	🇦🇩	a d
+7	🇦🇪	a e
+7	🇦🇫	a f
+7	🇦🇬	a g
+7	🇦🇮	a i
+7	🇦🇱	a l
+7	🇦🇲	a m
+7	🇦🇴	a o
+7	🇦🇶	a q
+7	🇦🇷	a r
+7	🇦🇸	a s
+7	🇦🇹	a t
+7	🇦🇺	a u
+7	🇦🇼	a w
+7	🇦🇽	a x
+7	🇦🇿	a z
+7	🇧🇦	b a
+7	🇧🇧	b
+7	🇧🇩	b d
+7	🇧🇪	b e
+7	🇧🇫	b f
+7	🇧🇬	b g
+7	🇧🇭	b h
+7	🇧🇮	b i
+7	🇧🇯	b j
+7	🇧🇱	b l
+7	🇧🇲	b m
+7	🇧🇳	b n
+7	🇧🇴	b o
+7	🇧🇶	b q
+7	🇧🇷	b r
+7	🇧🇸	b s
+7	🇧🇹	b t
+7	🇧🇻	b v
+7	🇧🇼	b w
+7	🇧🇾	b y
+7	🇧🇿	b z
+7	🇨🇦	c a
+7	🇨🇨	c
+7	🇨🇩	c d
+7	🇨🇫	c f
+7	🇨🇬	c g
+7	🇨🇭	c h
+7	🇨🇮	c i
+7	🇨🇰	c k
+7	🇨🇱	c l
+7	🇨🇲	c m
+7	🇨🇳	c n
+7	🇨🇴	c o
+7	🇨🇵	c p
+7	🇨🇶	c q
+7	🇨🇷	c r
+7	🇨🇺	c u
+7	🇨🇻	c v
+7	🇨🇼	c w
+7	🇨🇽	c x
+7	🇨🇾	c y
+7	🇨🇿	c z
+7	🇩🇪	d e
+7	🇩🇬	d g
+7	🇩🇯	d j
+7	🇩🇰	d k
+7	🇩🇲	d m
+7	🇩🇴	d o
+7	🇩🇿	d z
+7	🇪🇦	e a
+7	🇪🇨	e c
+7	🇪🇪	e
+7	🇪🇬	e g
+7	🇪🇭	e h
+7	🇪🇷	e r
+7	🇪🇸	e s
+7	🇪🇹	e t
+7	🇪🇺	e u
+7	🇫🇮	f i
+7	🇫🇯	f j
+7	🇫🇰	f k
+7	🇫🇲	f m
+7	🇫🇴	f o
+7	🇫🇷	f r
+7	🇬🇦	g a
+7	🇬🇧	g b
+7	🇬🇩	g d
+7	🇬🇪	g e
+7	🇬🇫	g f
+7	🇬🇬	g
+7	🇬🇭	g h
+7	🇬🇮	g i
+7	🇬🇱	g l
+7	🇬🇲	g m
+7	🇬🇳	g n
+7	🇬🇵	g p
+7	🇬🇶	g q
+7	🇬🇷	g r
+7	🇬🇸	g s
+7	🇬🇹	g t
+7	🇬🇺	g u
+7	🇬🇼	g w
+7	🇬🇾	g y
+7	🇭🇰	h k
+7	🇭🇲	h m
+7	🇭🇳	h n
+7	🇭🇷	h r
+7	🇭🇹	h t
+7	🇭🇺	h u
+7	🇮🇨	i c
+7	🇮🇩	i d
+7	🇮🇪	i e
+7	🇮🇱	i l
+7	🇮🇲	i m
+7	🇮🇳	i n
+7	🇮🇴	i o
+7	🇮🇶	i q
+7	🇮🇷	i r
+7	🇮🇸	i s
+7	🇮🇹	i t
+7	🇯🇪	j e
+7	🇯🇲	j m
+7	🇯🇴	j o
+7	🇯🇵	j p
+7	🇰🇪	k e
+7	🇰🇬	k g
+7	🇰🇭	k h
+7	🇰🇮	k i
+7	🇰🇲	k m
+7	🇰🇳	k n
+7	🇰🇵	k p
+7	🇰🇷	k r
+7	🇰🇼	k w
+7	🇰🇾	k y
+7	🇰🇿	k z
+7	🇱🇦	l a
+7	🇱🇧	l b
+7	🇱🇨	l c
+7	🇱🇮	l i
+7	🇱🇰	l k
+7	🇱🇷	l r
+7	🇱🇸	l s
+7	🇱🇹	l t
+7	🇱🇺	l u
+7	🇱🇻	l v
+7	🇱🇾	l y
+7	🇲🇦	m a
+7	🇲🇨	m c
+7	🇲🇩	m d
+7	🇲🇪	m e
+7	🇲🇫	m f
+7	🇲🇬	m g
+7	🇲🇭	m h
+7	🇲🇰	m k
+7	🇲🇱	m l
+7	🇲🇲	m
+7	🇲🇳	m n
+7	🇲🇴	m o
+7	🇲🇵	m p
+7	🇲🇶	m q
+7	🇲🇷	m r
+7	🇲🇸	m s
+7	🇲🇹	m t
+7	🇲🇺	m u
+7	🇲🇻	m v
+7	🇲🇼	m w
+7	🇲🇽	m x
+7	🇲🇾	m y
+7	🇲🇿	m z
+7	🇳🇦	n a
+7	🇳🇨	n c
+7	🇳🇪	n e
+7	🇳🇫	n f
+7	🇳🇬	n g
+7	🇳🇮	n i
+7	🇳🇱	n l
+7	🇳🇴	n o
+7	🇳🇵	n p
+7	🇳🇷	n r
+7	🇳🇺	n u
+7	🇳🇿	n z
+7	🇴🇲	o m
+7	🇵🇦	p a
+7	🇵🇪	p e
+7	🇵🇫	p f
+7	🇵🇬	p g
+7	🇵🇭	p h
+7	🇵🇰	p k
+7	🇵🇱	p l
+7	🇵🇲	p m
+7	🇵🇳	p n
+7	🇵🇷	p r
+7	🇵🇸	p s
+7	🇵🇹	p t
+7	🇵🇼	p w
+7	🇵🇾	p y
+7	🇶🇦	q a
+7	🇷🇪	r e
+7	🇷🇴	r o
+7	🇷🇸	r s
+7	🇷🇺	r u
+7	🇷🇼	r w
+7	🇸🇦	s a
+7	🇸🇧	s b
+7	🇸🇨	s c
+7	🇸🇩	s d
+7	🇸🇪	s e
+7	🇸🇬	s g
+7	🇸🇭	s h
+7	🇸🇮	s i
+7	🇸🇯	s j
+7	🇸🇰	s k
+7	🇸🇱	s l
+7	🇸🇲	s m
+7	🇸🇳	s n
+7	🇸🇴	s o
+7	🇸🇷	s r
+7	🇸🇸	s
+7	🇸🇹	s t
+7	🇸🇻	s v
+7	🇸🇽	s x
+7	🇸🇾	s y
+7	🇸🇿	s z
+7	🇹🇦	t a
+7	🇹🇨	t c
+7	🇹🇩	t d
+7	🇹🇫	t f
+7	🇹🇬	t g
+7	🇹🇭	t h
+7	🇹🇯	t j
+7	🇹🇰	t k
+7	🇹🇱	t l
+7	🇹🇲	t m
+7	🇹🇳	t n
+7	🇹🇴	t o
+7	🇹🇷	t r
+7	🇹🇹	t
+7	🇹🇻	t v
+7	🇹🇼	t w
+7	🇹🇿	t z
+7	🇺🇦	u a
+7	🇺🇬	u g
+7	🇺🇲	u m
+7	🇺🇳	u n
+7	🇺🇸	u s
+7	🇺🇾	u y
+7	🇺🇿	u z
+7	🇻🇦	v a
+7	🇻🇨	v c
+7	🇻🇪	v e
+7	🇻🇬	v g
+7	🇻🇮	v i
+7	🇻🇳	v n
+7	🇻🇺	v u
+7	🇼🇫	w f
+7	🇼🇸	w s
+7	🇽🇰	x k
+7	🇾🇪	y e
+7	🇾🇹	y t
+7	🇿🇦	z a
+7	🇿🇲	z m
+7	🇿🇼	z w
+8	🥁	drum drumsticks
+8	🦰	emoji component red hair
+8	🦱	emoji component curly hair
+8	🦲	emoji component bald
+8	🦳	emoji component hair
+8	🦴	bone
+8	🦼	motorized wheelchair
+8	🦽	manual wheelchair
+8	🦾	mechanical arm
+8	🦿	mechanical leg
+8	🧌	troll
+8	🫫	
+8	🫯	
+8	🫹	
+8	🫺	
+8	🅰️	negative squared latin capital a
+8	🅱️	negative squared latin capital b
+8	🅾️	negative squared latin capital o
+8	🅿️	negative squared latin capital p
+8	🆎	negative squared ab
+8	🆑	squared cl
+8	🆒	squared cool
+8	🆓	squared free
+8	🆔	squared id
+8	🆕	squared new
+8	🆖	squared ng
+8	🆗	squared ok
+8	🆘	squared sos
+8	🆙	squared up exclamation mark
+8	🆚	squared vs
+8	🈁	squared katakana koko
+8	🈂️	squared katakana sa
+8	🈚	squared cjk unified ideograph 7121
+8	🈯	squared cjk unified ideograph 6307
+8	🈲	squared cjk unified ideograph 7981
+8	🈳	squared cjk unified ideograph 7a7a
+8	🈴	squared cjk unified ideograph 5408
+8	🈵	squared cjk unified ideograph 6e80
+8	🈶	squared cjk unified ideograph 6709
+8	🈷️	squared cjk unified ideograph 6708
+8	🈸	squared cjk unified ideograph 7533
+8	🈹	squared cjk unified ideograph 5272
+8	🈺	squared cjk unified ideograph 55b6
+8	🉐	circled ideograph advantage
+8	🉑	circled ideograph accept
+8	🏵️	rosette
+8	🏷️	label
+8	👹	japanese ogre
+8	👺	japanese goblin
+8	💒	wedding
+8	💠	diamond shape a dot inside
+8	💡	electric light bulb
+8	💮	flower
+8	💹	chart upwards trend yen
+8	📵	no mobile phones
+8	📶	antenna bars
+8	🔀	twisted rightwards arrows
+8	🔁	clockwise rightwards leftwards open circle arrows
+8	🔂	clockwise rightwards leftwards open circle arrows circled one overlay
+8	🔃	clockwise downwards upwards open circle arrows
+8	🔄	anticlockwise downwards upwards open circle arrows
+8	🔅	low brightness
+8	🔆	high brightness
+8	🔗	link
+8	🔘	radio button
+8	🔙	back leftwards arrow above
+8	🔚	end leftwards arrow above
+8	🔛	on exclamation mark left right arrow above
+8	🔜	soon rightwards arrow above
+8	🔝	top upwards arrow above
+8	🔞	no one under eighteen
+8	🔟	keycap ten
+8	🔠	input latin capital letters
+8	🔡	input latin small letters
+8	🔢	input numbers
+8	🔣	input symbols
+8	🔤	input latin letters
+8	🔯	six pointed star middle dot
+8	🔰	japanese beginner
+8	🔱	trident emblem
+8	🔲	square button
+8	🔳	square button
+8	🔴	large red circle
+8	🔵	large blue circle
+8	🔶	large orange diamond
+8	🔷	large blue diamond
+8	🔸	small orange diamond
+8	🔹	small blue diamond
+8	🔺	up pointing red triangle
+8	🔻	down pointing red triangle
+8	🔼	up pointing small red triangle
+8	🔽	down pointing small red triangle
+8	🕉️	om
+8	🕊️	dove peace
+8	🕋	kaaba
+8	🕌	mosque
+8	🕍	synagogue
+8	🗣️	speaking head in silhouette
+8	🗨️	left speech bubble
+8	🗯️	right anger bubble
+8	🗳️	ballot box
+8	🚷	no pedestrians
+8	🚸	children crossing
+8	🚹	mens
+8	🚺	womens
+8	🚻	restroom
+8	🚼	baby
+8	🚽	toilet
+8	🚾	water closet
+8	🚿	shower
+8	🛐	place worship
+8	🛑	octagonal
+8	🛕	hindu temple
+8	🛖	hut
+8	🛗	elevator
+8	🛘	
+8	🛙	
+8	🛜	wireless
+8	🛝	playground slide
+8	🛞	wheel
+8	🛟	ring buoy
+8	🟠	large orange circle
+8	🟡	large yellow circle
+8	🟢	large green circle
+8	🟣	large purple circle
+8	🟤	large brown circle
+8	🟥	large red square
+8	🟦	large blue square
+8	🟧	large orange square
+8	🟨	large yellow square
+8	🟩	large green square
+8	🟪	large purple square
+8	🟫	large brown square
+8	🟰	equals
+8	🫀	anatomical heart
+8	🫁	lungs
+8	🫈	
+8	🫌	
+8	🫍	
+8	#️⃣	number combining enclosing keycap
+8	*️⃣	asterisk combining enclosing keycap
+8	0️⃣	digit combining enclosing keycap
+8	1️⃣	digit one combining enclosing keycap
+8	2️⃣	digit two combining enclosing keycap
+8	3️⃣	digit three combining enclosing keycap
+8	4️⃣	digit four combining enclosing keycap
+8	5️⃣	digit five combining enclosing keycap
+8	6️⃣	digit six combining enclosing keycap
+8	7️⃣	digit seven combining enclosing keycap
+8	8️⃣	digit eight combining enclosing keycap
+8	9️⃣	digit nine combining enclosing keycap
+8	©️	copyright
+8	®️	registered
+8	‼️	double exclamation mark
+8	⁉️	exclamation question mark
+8	™️	trade mark
+8	ℹ️	information source
+8	↔️	left right arrow
+8	↕️	up down arrow
+8	↖️	north west arrow
+8	↗️	north east arrow
+8	↘️	south east arrow
+8	↙️	south west arrow
+8	↩️	leftwards arrow hook
+8	↪️	rightwards arrow hook
+8	⏏️	eject
+8	⏩	right pointing double triangle
+8	⏪	left pointing double triangle
+8	⏫	up pointing double triangle
+8	⏬	down pointing double triangle
+8	⏭️	right pointing double triangle vertical bar
+8	⏮️	left pointing double triangle vertical bar
+8	⏯️	right pointing triangle double vertical bar
+8	⏸️	double vertical bar
+8	⏹️	square stop
+8	⏺️	circle record
+8	Ⓜ️	circled latin capital m
+8	▪️	small square
+8	▫️	small square
+8	▶️	right pointing triangle
+8	◀️	left pointing triangle
+8	◻️	medium square
+8	◼️	medium square
+8	◽	medium small square
+8	◾	medium small square
+8	☑️	ballot box check
+8	☠️	skull crossbones
+8	☢️	radioactive
+8	☣️	biohazard
+8	☦️	orthodox cross
+8	☪️	star crescent
+8	☮️	peace
+8	☯️	yin yang
+8	☸️	wheel dharma
+8	♀️	female
+8	♂️	male
+8	♈	aries
+8	♉	taurus
+8	♊	gemini
+8	♋	cancer
+8	♌	leo
+8	♍	virgo
+8	♎	libra
+8	♏	scorpius
+8	♐	sagittarius
+8	♑	capricorn
+8	♒	aquarius
+8	♓	pisces
+8	♻️	universal recycling
+8	♾️	permanent paper
+8	♿	wheelchair
+8	⚛️	atom
+8	⚜️	fleur de lis
+8	⚠️	warning
+8	⚧️	male stroke female
+8	⚪	medium circle
+8	⚫	medium circle
+8	⛎	ophiuchus
+8	⛏️	pick
+8	⛑️	helmet cross
+8	⛓️	chains
+8	⛔	no entry
+8	⛩️	shinto shrine
+8	✅	check mark
+8	✔️	check mark
+8	✖️	multiplication x
+8	✝️	latin cross
+8	✡️	star david
+8	✳️	eight spoked asterisk
+8	✴️	eight pointed star
+8	❇️	sparkle
+8	❌	cross mark
+8	❎	negative squared cross mark
+8	❓	question mark ornament
+8	❔	question mark ornament
+8	❕	exclamation mark ornament
+8	❗	exclamation mark
+8	➕	plus
+8	➖	minus
+8	➗	division
+8	➡️	rightwards arrow
+8	➰	curly loop
+8	➿	double curly loop
+8	⤴️	arrow pointing rightwards then curving upwards
+8	⤵️	arrow pointing rightwards then curving downwards
+8	⬅️	leftwards arrow
+8	⬆️	upwards arrow
+8	⬇️	downwards arrow
+8	⬛	large square
+8	⬜	large square
+8	⭕	large circle
+8	〰️	wavy dash
+8	〽️	part alternation mark
+8	㊗️	circled ideograph congratulation
+8	㊙️	circled ideograph secret

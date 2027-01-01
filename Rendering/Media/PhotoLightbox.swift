@@ -68,14 +68,14 @@ final class PhotoLightbox: UIViewController, UIScrollViewDelegate {
         [scroll,toolbar,message,status].forEach { view.install($0) }
         let title = label("",.list)
         title.text = source.name
-        title.font = .preferredFont(forTextStyle:.headline)
+        title.font = .face(forTextStyle:.headline)
         title.numberOfLines = 1
         title.lineBreakMode = .byTruncatingMiddle
         title.textAlignment = .center
         title.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
         album.accessibilityIdentifier = "lightbox.album"
         let metadata = label("",.caption,color:TideTheme.secondary)
-        metadata.font = .preferredFont(forTextStyle:.caption1)
+        metadata.font = .face(forTextStyle:.caption1)
         metadata.text = source.detail
         metadata.textAlignment = .center
         metadata.numberOfLines = 1
@@ -91,7 +91,7 @@ final class PhotoLightbox: UIViewController, UIScrollViewDelegate {
         imageEnd = scroll.trailingAnchor.constraint(equalTo:safe.trailingAnchor)
         var config = UIButton.Configuration.tideGlass(primary:true)
         config.title = L10n.string("vault.depth.depth", table: .vault)
-        config.image = UIImage(systemName:"cube.transparent",withConfiguration:UIImage.SymbolConfiguration(pointSize:20,weight:.medium))
+        config.image = UIImage(icon:"cube.transparent",withConfiguration:UIImage.SymbolConfiguration(pointSize:20,weight:.medium))
         config.imagePadding = 9
         config.baseBackgroundColor = .white
         config.baseForegroundColor = .black
@@ -105,7 +105,7 @@ final class PhotoLightbox: UIViewController, UIScrollViewDelegate {
         action.accessibilityHint = L10n.string("accessibility.photo_lightbox.create_a_depth_map_or", table: .accessibility)
         action.isHidden = true
         action.addAction(UIAction { [weak self] _ in self?.openEditor() },for:.touchUpInside)
-        message.font = .preferredFont(forTextStyle:.body)
+        message.font = .face(forTextStyle:.body)
         message.textAlignment = .center
         message.numberOfLines = 0
         message.textColor = .secondaryLabel

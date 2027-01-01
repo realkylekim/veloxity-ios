@@ -1,0 +1,1085 @@
+#include <metal_stdlib>
+using namespace metal;
+#if COMPANION_RAYS || COMPANION_COMPUTE_RAYS
+#include <metal_raytracing>
+using namespace raytracing;
+#endif
+
+struct SceneLightingProfile {
+    float4 key, fill, rim, bounce, shadow, ambient, shX, shY, shZ;
+};
+static_assert(sizeof(SceneLightingProfile)==144, "Scene lighting ABI");
+
+struct Frame {
+    float4x4 viewProjection;
+    float4x4 lightProjection;
+    float4 eyeTime;
+    float4 keyPosition;
+    float4 windowPosition;
+    float4 fillPosition;     // fill position
+    float4 keyColor;
+    float4 windowColor;
+    float4 bounceColor;
+    float4 camera;
+    float4 effects;         // diffuse GI, occlusion, volumetric light, reflection
+    float4 surfaceOptions;  // depth of field, hair, skin scattering, FXAA
+    float4 world;           // lighting preset, texture LOD bias, motion, aspect
+    float4 levels; // fill, ambient, rim, penumbra
+    float4 grade;  // EV, shoulder, diagnostic pass, temperature offset
+    float4 head, faceAxis;
+    float4 headUp;         // w: which way round the set stands
+    float4 screen, art;
+    float4 moods;          // linear coverage: gold, blue, candle, Halloween
+    float4 landscapes;     // mist, afterglow, aurora, rain
+    float2 rasterOffset;   // display UV to projected character UV
+    float2 daylight;       // night amount, how broken the light shafts are
+    float4 expression;     // cheek warmth, waterline, pupil response, local light
+    SceneLightingProfile lighting;
+};
+
+// The diffuse probe is stored as premultiplied first-order real SH.
+static float3 nprIrradiance(float3 n,constant Frame &f) {
+    constant SceneLightingProfile &s=f.lighting;
+    float side=sign(f.windowPosition.x);
+    float3 gradient=s.shX.rgb*(n.x*side)+s.shY.rgb*n.y+s.shZ.rgb*n.z;
+    return max(.015,s.ambient.rgb+gradient*saturate(f.effects.x*.54));
+}
+
+struct PaintedMaterial {
+    float4 brdf, tint, ambient, specular, edge, maps, weave;
+    float4 irisPositive, irisNegative;
+};
+static_assert(sizeof(PaintedMaterial)==144 && sizeof(Frame)==624, "Material and frame ABI");
+// Aligned exactly like the NumPy streams. Sparse shape deltas use CC centimetres
+// to keep submillimetre lip motion in the normalized range of a 16-bit float.
+struct YunaRest {
+    packed_float3 p, n;
+    packed_float2 uv;
+    uchar bones[6];
+    ushort total;
+    half weights[6];
+    uint offset;
+    ushort guide[4];
+    half amount[4], at[4];
+    half shade;
+    ushort live;
+};
+struct YunaDelta { packed_half3 change; ushort id; };
+struct SurfacePoint { packed_float3 position, normal; packed_float2 uv; float shade; };
+static_assert(sizeof(YunaRest)==84 && sizeof(YunaDelta)==8 && sizeof(SurfacePoint)==36, "Yuna stream layout");
+
+kernel void yunaSkin(device const YunaRest *rest [[buffer(0)]], device const YunaDelta *shapes [[buffer(1)]],
+    device SurfacePoint *posed [[buffer(2)]], device const float4 *guide [[buffer(3)]],
+    constant float4x4 *first [[buffer(4)]], constant float4x4 *second [[buffer(5)]],
+    constant float *weights [[buffer(6)]], constant uint4 &limits [[buffer(7)]],
+    device const float4 *axes [[buffer(8)]], constant float4 *patches [[buffer(9)]],
+    device const uchar *touchLayer [[buffer(10)]], uint i [[thread_position_in_grid]]) {
+    if (i >= limits.y) return;
+    device const YunaRest &r=rest[i];
+    float3 change=0.;
+    uint limit=limits.x?r.total:r.live;
+    for (uint j=0;j<limit;j++) {
+        YunaDelta d=shapes[r.offset+j];
+        change+=weights[d.id]*float3(d.change);
+    }
+    float4 point=float4(float3(r.p)+change*.01,1.);
+    float4 normal=float4(float3(r.n),0.);
+    float3 p=0.,n=0.;
+    float sum=0.;
+    for (uint j=0;j<6;j++) {
+        float w=float(r.weights[j]);
+        if (w<=0.) continue;
+        uint b=r.bones[j];
+        float4x4 m=b<64?first[b]:second[b-64];
+        p+=(m*point).xyz*w;
+        n+=(m*normal).xyz*w;
+        sum+=w;
+    }
+    p/=max(sum,1e-6);
+    for (uint j=0;j<4;j++) {
+        float w=float(r.amount[j]);
+        if (w<=0.) continue;
+        float s=saturate(float(r.at[j]))*5.;
+        uint a=min(4u,uint(s));
+        // Hermite interpolation of displacements keeps the rest shape intact.
+        // Limit each slope at an extremum so a sharp reversal cannot overshoot.
+        uint id=uint(r.guide[j]), k=id*6+a;
+        float u=s-float(a);
+        float3 x=guide[k].xyz, y=guide[k+1].xyz, d=y-x;
+        float3 pre=a==0?d:x-guide[k-1].xyz;
+        float3 post=a==4?d:guide[k+2].xyz-y;
+        float3 m0=.5*(sign(pre)+sign(d))*min(abs(pre),abs(d));
+        float3 m1=.5*(sign(post)+sign(d))*min(abs(post),abs(d));
+        float3 b=3.*d-2.*m0-m1, c=m0+m1-2.*d;
+        p+=w*(x+u*(m0+u*(b+u*c)));
+        // J = I + D'(s) * axis^T. Transport the normal by J^-T in
+        // posed space, including the blended elastic response of this guide.
+        float4 bind=axes[id*5+a];
+        uint bone=uint(bind.w);
+        float4x4 matrix=bone<64?first[bone]:second[bone-64];
+        float3 axis=(matrix*float4(bind.xyz,0.)).xyz;
+        float3 slope=w*(m0+u*(2.*b+3.*u*c));
+        float len2=max(dot(axis,axis),1.e-8);
+        n-=axis*dot(slope,n)/max(.45*len2,len2+dot(slope,axis));
+    }
+    if (limits.z > 0) {
+        // Compact elastic patches between guides. Test the original point
+        // for every finger so that their overlap does not depend on order.
+        float3 shift = 0., slope = 0.;
+        float sum = 0.;
+        float3 unit = normalize(n);
+        for (uint j=0; j<limits.z; ++j) {
+            float4 center = patches[3*j], delta = patches[3*j+1];
+            if (float(touchLayer[i]) != delta.w) continue;
+            float3 d = p - center.xyz;
+            float radius2 = center.w * center.w;
+            float q = dot(d,d)/radius2;
+            if (q >= 1.) continue;
+            float facing = smoothstep(-.12,.55,dot(unit,patches[3*j+2].xyz));
+            float w = facing * (1.-q) * (1.-q);
+            // Gradient of (1-r²/R²)^3 vanishes at the patch boundary.
+            float3 gradient = (-6.*w/radius2) * d;
+            shift += delta.xyz * (w * (1.-q));
+            slope += gradient * dot(delta.xyz,n) / max(.55,1.+dot(delta.xyz,gradient));
+            sum += w * (1.-q);
+        }
+        p += shift / max(1.,sum);
+        n -= slope / max(1.,sum);
+    }
+    posed[i]={packed_float3(p),packed_float3(normalize(n)),r.uv,float(r.shade)};
+}
+
+struct Raster {
+    float4 screen [[position]];
+    float3 world,normal;
+    float2 uv;
+    float4 shadow;
+    float shade;
+};
+struct DepthRaster { float4 position [[position]]; float2 uv; };
+
+vertex DepthRaster companionShadowVertex(device const SurfacePoint *points [[buffer(0)]],
+    constant Frame &f [[buffer(2)]], uint i [[vertex_id]]) {
+    return {f.lightProjection*float4(float3(points[i].position),1.),points[i].uv};
+}
+
+fragment void companionCutoutShadow(DepthRaster in [[stage_in]],constant float4 &material [[buffer(1)]],
+    texture2d<float> mask [[texture(3)]], sampler s [[sampler(0)]]) {
+    if (material.x>=10. && mask.sample(s,in.uv).a*material.y<.42) discard_fragment();
+    if ((material.x==2. || material.x==4. || material.x==6.) && mask.sample(s,in.uv).r<.39) discard_fragment();
+}
+
+vertex Raster companionPortraitVertex(device const SurfacePoint *points [[buffer(0)]],
+    constant Frame &f [[buffer(2)]],constant float &outline [[buffer(3)]],uint i [[vertex_id]]) {
+    SurfacePoint r=points[i];
+    float4 world=float4(float3(r.position),1.);
+    float4 clip=f.viewProjection*world;
+    if (outline>0.) {
+        float2 v=(f.viewProjection*float4(float3(r.normal),0.)).xy*f.screen.xy;
+        float2 direction=v*rsqrt(max(1.e-8,dot(v,v)));
+        clip.xy+=direction*clip.w*(2.*outline*r.shade*clamp(f.screen.y/1480.,.65,2.))/f.screen.xy;
+        clip.z+=.000045*clip.w;
+    }
+    return {clip,world.xyz,r.normal,r.uv,f.lightProjection*world,r.shade};
+}
+static float hash21(float2 p) {
+    float3 q=fract(float3(p.xyx)*0.1031);
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+static float shadowAmount(float4 projected,depth2d<float> shadow,float nDotL,float quality, float filterWidth) {
+    constexpr sampler s(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less_equal);
+    float3 p=projected.xyz/projected.w;
+    float2 uv=float2(p.x*.5+.5,-p.y*.5+.5);
+    if (any(uv<0.) || any(uv>1.) || p.z<0. || p.z>1.) return 1.;
+    float2 pixel=1./float2(shadow.get_width(),shadow.get_height());
+    float compare=p.z-(.00047+.00137*(1.-nDotL));
+    if (quality<.5) return shadow.sample_compare(s,uv,compare);
+    if (quality<1.5) {
+        float2 delta=max(pixel*.71,float2(filterWidth));
+        return .25*(shadow.sample_compare(s,uv+delta,compare)+shadow.sample_compare(s,uv-delta,compare)
+                  + shadow.sample_compare(s,uv+float2(delta.x,-delta.y),compare)
+                  + shadow.sample_compare(s,uv+float2(-delta.x,delta.y),compare));
+    }
+    float visibility=0.;
+    for (int i=-1;i<=1;i++)
+        for (int j=-1;j<=1;j++)
+            visibility+=shadow.sample_compare(s,uv+float2(i,j)*max(pixel,float2(filterWidth)),compare);
+    return visibility/9.;
+}
+
+// Tangent space follows the rig's UVs, so a highlight moves with the hair
+// cards and facial morphs. Keep the normalization in float at subpixel scale.
+struct Basis { float3 t,b; };
+static Basis tangentBasis(float3 n,float3 p,float2 uv) {
+    float3 dx=dfdx(p),dy=dfdy(p);
+    float2 ux=dfdx(uv),uy=dfdy(uv);
+    float handed=ux.x*uy.y-ux.y*uy.x;
+    float3 tangent=(dx*uy.y-dy*ux.y)*sign(handed);
+    tangent-=n*dot(tangent,n);
+    if (dot(tangent,tangent)<1.e-19)
+        tangent=cross(abs(n.y)<.95 ? float3(0.,1.,0.) : float3(1.,0.,0.),n);
+    tangent=normalize(tangent);
+    float3 b=cross(n,tangent);
+    float3 alongV=(dy*ux.x-dx*uy.x)*sign(handed);
+    return {tangent,dot(b,alongV)<0.?-b:b};
+}
+
+static float distribution(float ndh,float rough) {
+    const float a=rough*rough;
+    const float a2=a*a;
+    const float denom=ndh*ndh*(a2-1.0)+1.0;
+    return a2 / (3.14159265*denom*denom+0.00005);
+}
+static float visibility(float ndv,float ndl,float rough) {
+    const float r=rough+1.0,k=r*r/8.0;
+    return (ndv/(ndv*(1.0-k)+k))*(ndl/(ndl*(1.0-k)+k));
+}
+static float3 fresnel(float vh,float3 f0) {
+    const float t=pow(clamp(1.0-vh,0.0,1.0),5.0);
+    return f0+(1-f0)*t;
+}
+
+struct BRDF {
+    float3 albedo;
+    float3 f0;
+    float3 strand;
+    float rough;
+    float kind;
+    float hairQuality;
+    float diffusion;
+};
+
+static float strandLobe(float3 strand, float3 h, float3 n, float offset, float power) {
+    float tangentHalf=dot(normalize(strand+n*offset),h);
+    return pow(saturate(1.-tangentHalf*tangentHalf),power);
+}
+
+static float3 direct(float3 n,float3 v,float3 l,float3 light,BRDF m,float visible) {
+    const float3 h=normalize(v+l+float3(1e-7));
+    float nl=dot(n,l), facing=saturate(nl);
+    float nv=max(dot(n,v),.005),nh=saturate(dot(n,h)),vh=saturate(dot(v,h));
+    // The key and reflected sky cover a finite solid angle. Broaden
+    // their specular response on rough fibres instead of a mirror rim.
+    float3 f=mix(m.f0,fresnel(vh,m.f0),1.-m.rough*m.rough);
+    float3 spec=f*distribution(nh,m.rough)*visibility(nv,max(.001,facing),m.rough)/max(.15,4.*nv);
+    if (m.kind==1 || m.kind==2) spec*=smoothstep(.0,.27,nv)*.77;
+    float3 diffuse=m.albedo*(1.-f)*.31831;
+    float3 irradiance=facing*visible;
+
+    if (m.kind==1 && m.diffusion>.5) {
+        // Analytic diffusion profile integrated over the illuminated hemisphere.
+        // Red penetrates further around the terminator than green and blue.
+        float3 wrap=float3(.52,.31,.22);
+        float3 scatter=saturate((nl+wrap)/(1.+wrap));
+        irradiance=mix(irradiance,scatter*visible,.63);
+        if (m.diffusion>1.5) {
+            float fringe=1.-smoothstep(.0,.43,nv);
+            irradiance+=float3(.135,.039,.016)*fringe*saturate(-nl)*visible;
+            if (m.diffusion>2.5)
+                irradiance+=float3(.081,.031,.019)*(1.-visible)*scatter;
+        }
+    } else if (m.kind==2 && m.hairQuality>.5) {
+        float primary=strandLobe(m.strand,h,n,.10,24.);
+        spec*=.23;
+        spec+=float3(.006,.005,.004)*primary*smoothstep(-.17,.5,nl);
+        if (m.hairQuality>1.5) {
+            float secondary=strandLobe(m.strand,h,n,-.17,57.);
+            spec+=sqrt(m.albedo)*.035*secondary*saturate(nl+.22);
+            if (m.hairQuality>2.5)
+                irradiance+=float3(.16,.097,.054)*visible*saturate(-nl)*(1.-nv);
+        }
+    }
+    return light*(diffuse*irradiance+spec*visible);
+}
+
+static float3 reflectedLight(float3 n,float3 v,BRDF m,constant Frame &f) {
+    if (f.effects.w<.5) return 0.;
+    float3 r=reflect(-v,n);
+    float signX=sign(f.windowPosition.x);
+    float spread=m.rough*m.rough;
+    float2 q=float2(r.x*signX,r.y)-float2(.53,.18);
+    float pane=(1.-smoothstep(.24,.30+spread,abs(q.x)))*
+               (1.-smoothstep(.43,.61+spread,abs(q.y)))*saturate(-r.z);
+    float3 radiance=f.windowColor.rgb*pane*.41;
+    if (f.effects.w>1.5) {
+        float3 k=normalize(f.keyPosition.xyz-float3(0.,1.6,0.));
+        float2 d=(r.xy-k.xy)/float2(.15,.22);
+        float card=(1.-smoothstep(.80,1.2+spread*6.,max(abs(d.x),abs(d.y))))*saturate(r.z);
+        radiance+=f.keyColor.rgb*card*(m.kind==3 ? 1.6 : .16);
+        if (f.effects.w>2.5)
+            radiance+=f.bounceColor.rgb*(.37+.40*saturate(-r.y));
+    }
+    float gloss=1.-m.rough;
+    float3 fres=mix(m.f0,fresnel(saturate(dot(n,v)),m.f0),gloss*gloss);
+    return radiance*fres*(.16+.84*gloss)*(m.kind==2 ? .33 : 1.);
+}
+
+static float3 indirectLight(float3 n,constant Frame &f) {
+    float3 irradiance=f.bounceColor.rgb*.40;
+    if (f.effects.x<.5) return irradiance;
+    irradiance+=f.bounceColor.rgb*(.29+.48*saturate(.55+n.y));
+    if (f.effects.x>1.5) {
+        float wrap=saturate(.49+dot(n,normalize(f.fillPosition.xyz-float3(0.,1.44,0.)))*.48);
+        irradiance+=f.bounceColor.rgb*(.16+.29*wrap);
+        if (f.effects.x>2.5)
+            irradiance+=f.windowColor.rgb*(.015+.023*saturate(-n.y))*saturate(.6+n.x*sign(f.windowPosition.x));
+    }
+    return irradiance;
+}
+
+
+#if COMPANION_RAYS || COMPANION_COMPUTE_RAYS
+static float backVisibility(float3 p,float3 n,float3 l,primitive_acceleration_structure rig) {
+    intersector<triangle_data> query;
+    query.assume_geometry_type(geometry_type::triangle);
+    query.force_opacity(forced_opacity::opaque);
+    query.accept_any_intersection(true);
+    ray probe;
+    probe.origin=p+n*.0014;
+    probe.direction=l;
+    probe.min_distance=.0007;
+    probe.max_distance=.68;
+    return query.intersect(probe,rig).type==intersection_type::none ? 1. : .16;
+}
+
+#endif
+static float cornealHighlight(float3 n,float3 v,float3 key) {
+    float3 delta=reflect(-v,n)-key;
+    float3 footprint=fwidth(delta);
+    float variance=.0074+dot(footprint,footprint)/12.;
+    return .024*exp(-.5*dot(delta,delta)/variance)/(6.2831853*variance);
+}
+
+// PMX is a separate pipeline. Textures 0, 2 and 3 are sRGB. Normals and
+// optional signed-distance face maps are linear. Region IDs match FINISH.
+enum PaintLayer { Cloth=1, Face, Skin, MetalTrim, Iris, Fiber, Silk, Leather, Jewel, Sclera, Ink };
+static float3 swatch(int id) {
+    constexpr float3 colors[]={{0,0,0},{.18,.46,.83},{.95,.58,.49},{.9,.37,.2},{1.,.78,.16},
+        {.2,.89,.83},{.62,.32,.88},{.24,.7,.54},{.45,.27,.17},{1.,.32,.66},{.9,.94,.99},{.21,.23,.28}};
+    return colors[clamp(id,0,11)];
+}
+// Material-space microgeometry. Fade the two spatial axes independently
+// before Nyquist; a foreshortened warp need not erase the perpendicular weft.
+static float3 grainField(float2 q) {
+    float2 cell=floor(q), u=fract(q);
+    float2 w=u*u*(3.-2.*u), dw=6.*u*(1.-u);
+    float a=hash21(cell), b=hash21(cell+float2(1,0));
+    float c=hash21(cell+float2(0,1)), d=hash21(cell+1.);
+    return float3(dw.x*mix(b-a,d-c,w.y),dw.y*mix(c-a,d-b,w.x),
+                  2.*mix(mix(a,b,w.x),mix(c,d,w.x),w.y)-1.);
+}
+static float3 fibreField(int layer,float2 uv,float4 weave,float lod) {
+    float2 q=uv*weave.x;
+    float2 footprint=fwidth(q)*(1.+.42*lod);
+    float2 keep=1.-smoothstep(.19,.50,footprint);
+    if (weave.x<1. || (keep.x+keep.y<.001 && min(footprint.x,footprint.y)>1.6)) return 0.;
+    if (layer==Cloth) {
+        float2 wave=sin(q*6.2831853), ridge=cos(q*6.2831853);
+        float crossOver=cos(q.x*3.14159265)*cos(q.y*3.14159265)*keep.x*keep.y;
+        float2 mask=keep*(.54+float2(.46,-.46)*crossOver);
+        return float3(wave*mask,dot(ridge,mask));
+    }
+    if (layer==Leather || weave.w<0.) {
+        float3 coarse=grainField(q*.32)*(1.-smoothstep(.22,.6,max(footprint.x,footprint.y)*.32));
+        return coarse*.74+grainField(q)*(.44*min(keep.x,keep.y));
+    }
+    // Long correlated grooves for silk, metal and hair. Fibre orientation
+    // remains attached to the UV chart through morphs and shoulder motion.
+    float along=layer==Fiber?.066:layer==Silk?.14:.038;
+    float2 stretch=float2(1.,along);
+    float3 detail=grainField(q*stretch);
+    float2 fw=footprint*stretch;
+    float filter=max(fw.x,fw.y);
+    float3 tuft=grainField(q*stretch*.30)*(1.-smoothstep(.25,.57,filter*.30));
+    float3 field=detail*(1.-smoothstep(.20,.54,filter))+.64*tuft;
+    return field*float3(1.,along,1.);
+}
+static float3 paintedFabric(float3 n,float3 v,float3 k,float3 tint,float4 lobes,float3 light,
+                         float3 sky,float visible,int layer,float3 warp,float anisotropy) {
+    float3 h=normalize(v+k);
+    float nv=saturate(dot(n,v)), nl=saturate(dot(n,k)), nh=saturate(dot(n,h));
+    float rough=lobes.x, metallic=lobes.y;
+    float3 f0=mix(float3(.037),tint,metallic);
+    float3 fres=fresnel(saturate(dot(h,v)),f0);
+    float d=distribution(nh,rough), g=visibility(nv,nl,rough);
+    if (anisotropy>0.) {
+        // Anisotropic GGX with equal geometric-mean roughness.
+        float a=rough*rough, ratio=sqrt(max(.16,1.-anisotropy));
+        float2 hxy=float2(dot(h,warp)*ratio,dot(h,cross(n,warp))/ratio);
+        float denom=dot(hxy,hxy)+nh*nh*a*a;
+        d=a*a/(3.14159265*denom*denom+.00005);
+    }
+    float3 spec=min(float3(1.15),fres*d*g/max(.09,4.*nv));
+    float cloth=pow(1.-nv,3.)*lobes.z*saturate(.24+nl);
+    float3 sheen=sqrt(tint)*cloth*(layer==Silk?.88:.52);
+    float3 r=reflect(-v,n);
+    float window=smoothstep(.32-rough*.2,.39+rough*.34,r.y)*(.55+.45*r.z);
+    float3 refl=sky*window*mix(f0,float3(1.),pow(1.-nv,5.));
+    return light*(spec*lobes.w+sheen)*visible+refl*(metallic+.025);
+}
+
+// The masks are evaluated in metres in the current head frame. Only the
+// painted face and iris materials participate, so hair and occluders retain
+// their own shading. Keep the underlying ramp, line work and catchlights.
+static float3 expressionLight(float3 rgb, float3 p, bool face, bool iris, constant Frame &f) {
+    if ((!face && !iris) || !any(abs(f.expression) > 0.0001)) return rgb;
+    float3 rel = p - f.head.xyz;
+    float2 local = float2(abs(dot(rel,f.faceAxis.xyz)), dot(rel,f.headUp.xyz));
+    if (face) {
+        float2 cheek = (local-float2(.054,-.032))*float2(37.,72.);
+        float mask = exp2(-1.5*dot(cheek,cheek));
+        float warmth = f.expression.x * (mask + .15*exp2(-dot(local,local)*610.));
+        rgb *= 1. + warmth * float3(.13,-.28,-.21);
+        rgb += float3(.071,.004,.012)*warmth;
+        float lowerLid = local.y + .013 - 8.*powr(abs(local.x-.036),2.);
+        float water = (1.-smoothstep(.0005,.0028,abs(lowerLid))) *
+                      (1.-smoothstep(.01,.021,abs(local.x-.036)));
+        rgb += float3(.21,.33,.43) * f.expression.y * water;
+        rgb += float3(.046,.012,.015) * f.expression.w * mask;
+    } else {
+        float2 eye = (local-float2(.035,0.))*float2(1.,.87);
+        float radius = length(eye);
+        float pupil = 1.-smoothstep(.004,.0075,radius-.0022*f.expression.z);
+        float luminance = dot(rgb,float3(.2126,.7152,.0722));
+        float painted = 1.-smoothstep(.15,.55,luminance);
+        rgb *= 1. - pupil * painted * (.17+.16*f.expression.z) * abs(f.expression.z);
+        float glint = exp2(-dot(eye+float2(.004,.006),eye+float2(.004,.006))*121000.);
+        rgb += float3(.44,.56,.65)*glint*f.expression.y;
+        rgb += float3(.17,.084,.08)*glint*f.expression.w;
+    }
+    return rgb;
+}
+
+fragment half4 companionPaintedFragment(
+    Raster in [[stage_in]], constant Frame &f [[buffer(0)]], constant float4 &material [[buffer(1)]],
+    constant PaintedMaterial &style [[buffer(3)]],
+    texture2d<float> color [[texture(0)]], texture2d<float> normalMap [[texture(1)]],
+    texture2d<float> rampMap [[texture(2)]], texture2d<float> sphereMap [[texture(3)]],
+    texture2d<float> faceMap [[texture(4)]], depth2d<float> shadow [[texture(5)]],
+    sampler s [[sampler(0)]]) {
+    float3 p=in.world;
+    float3 n=in.normal*rsqrt(max(dot(in.normal,in.normal),1.e-12));
+    float3 v=normalize(f.eyeTime.xyz-p), k=normalize(f.keyPosition.xyz-p);
+    float3 w=normalize(f.windowPosition.xyz-p);
+    float3 h=normalize(v+k);
+    float2 uv=in.uv;
+    int layer=int(style.tint.w), pass=int(f.grade.z);
+    bool face=layer==Face, skin=layer==Skin || face, eye=layer==Iris || layer==Sclera;
+    bool hair=layer==Fiber;
+    n*=dot(n,v)<0.?-1.:1.;
+    Basis basis=tangentBasis(n,p,uv);
+    if ((int(style.maps.w)&1)!=0) {
+        float3 t=normalMap.sample(s,uv).xyz*2.-1.;
+        n=normalize(n*max(.28,t.z)+basis.t*t.x+basis.b*t.y);
+    }
+    float4 finish=style.brdf;
+    float3 micro=fibreField(layer,uv,style.weave,f.world.y);
+    n=normalize(n+style.weave.y*(micro.x*basis.t+micro.y*basis.b));
+    finish.x=clamp(finish.x+style.weave.z*micro.z,.14,.98);
+    float4 paint=color.sample(s,uv,bias(f.world.y*.36));
+    float alpha=paint.a*material.y;
+    float transition=clamp(.65*fwidth(alpha),.035,.25);
+    float coverage=smoothstep(.28-transition,.28+transition,alpha);
+    if (coverage<.01) discard_fragment();
+    if (material.w<0.) {
+        float3 ink=pow(max(style.edge.rgb,0.),2.2);
+        return half4(half3(mix(paint.rgb*.27,ink,style.edge.a*.74)),1.h);
+    }
+    float3 dye=paint.rgb*style.tint.rgb;
+    float lum=dot(dye,float3(.2126,.7152,.0722));
+    float3 base=max(0.,mix(float3(lum),dye,f.art.w));
+    float3 light=mix(float3(1.),f.keyColor.rgb/max(.01,f.keyColor.g),.20);
+    float3 sky=f.windowColor.rgb/max(.01,max(f.windowColor.r,max(f.windowColor.b,f.windowColor.g)));
+    float3 cool=mix(float3(1.),sky,.25);
+    float nl=dot(n,k),nv=saturate(dot(n,v));
+    float visible=shadowAmount(in.shadow,shadow,saturate(nl),f.camera.w,(skin?.0021:.0015)*f.levels.w);
+    float broad=clamp(f.art.x*f.levels.w+.55*fwidth(nl),.10,.36);
+    float tone=mix(smoothstep(.04-broad,.04+broad,nl),smoothstep(-.48,.89,nl),.52);
+    float3 rel=p-f.head.xyz;
+    float3 right=f.faceAxis.xyz;
+    float side=dot(right,k);
+    float lateral=dot(rel,right);
+    if (face) {
+        // Replace the triangulated nose/cheek terminator with a head-space
+        // envelope, or a mirrored authored SDF when the pack supplies one.
+        float signedDistance=.36-.30*abs(side)+lateral*side*8.1;
+        if ((int(style.maps.w)&2)!=0) {
+            float2 q=float2(side<0.?1.-uv.x:uv.x,uv.y);
+            signedDistance=faceMap.sample(s,q).r-abs(side);
+        }
+        float envelope=smoothstep(-.12-broad,.22+broad,signedDistance);
+        float underChin=smoothstep(.048,.114,-rel.y)*smoothstep(.12,.73,-n.y);
+        tone=mix(envelope,smoothstep(-.50,.83,nl),.17)-.29*underChin;
+        visible=mix(.58,1.,visible);
+    }
+    float band=saturate(tone*mix(visible,1.,skin?.29:.16));
+    float3 ramp=1.;
+    if (style.maps.x>.5) {
+        constexpr sampler clampTap(coord::normalized,address::clamp_to_edge,filter::linear);
+        ramp=rampMap.sample(clampTap,float2(.5,.95-.90*band)).rgb;
+    } else if (style.ambient.w>=0.) {
+        ramp=mix(float3(1.),float3(.71,.78,.96),clamp((style.ambient.w+1.)*.055,.06,.31)*(1.-band));
+    }
+    float occlusion=mix(1.,(.72+.28*visible)*(.88+.12*saturate(.52+.48*n.y)),saturate(f.effects.y*.44));
+    float fill=saturate(.5+.5*dot(n,normalize(f.fillPosition.xyz-p)));
+    float3 indirect=base*cool*(.04+f.levels.y*(.68+.55*style.ambient.rgb)*(.90+.10*n.y)
+                               +f.levels.x*fill*.86)*occlusion;
+    float rim=smoothstep(.42,.99,1.-nv)*saturate(dot(n,w)+.28)*f.levels.z;
+    float3 direct=0.;
+    if (skin) {
+        // Wrapped diffuse plus a short red-biased scattering lobe. Preserve
+        // hue in occluded skin without a second glossy white Fresnel layer.
+        float wrap=f.art.y;
+        float energy=mix(wrap,.82,band);
+        float3 scatter=float3(1.,.80,.72)*(.072+.028*f.screen.w)*saturate(1.-band);
+        float3 translucency=base*float3(1.,.52,.39)*.032*saturate(dot(-n,k))*visible;
+        direct=base*(energy*light*mix(float3(1.),ramp,.27)+scatter)*mix(.82,1.,visible)+translucency;
+        float velvet=pow(1.-nv,3.)*smoothstep(-.28,.46,nl);
+        direct+=light*pow(saturate(dot(n,h)),mix(34.,12.,finish.x))*finish.w*visible*.45;
+        direct+=sqrt(base)*style.weave.w*velvet*visible;
+        direct+=rim*base*cool*.095;
+    } else if (eye) {
+        // Maintain painted iris detail. The animated cornea is centred on
+        // the moving eyeball, not the atlas UV origin.
+        float3 axis=normalize(cross(right,float3(0,1,0)));
+        float3 dome=normalize(n*.36+axis*.64+float3(0,.045,0));
+        float reflection=cornealHighlight(dome,v,k);
+        float lift=saturate(-rel.y*42.);
+        float3 iris=mix(base,base*(.87+.28*lift)+sqrt(base)*lift*.055,layer==Iris?1.:0.);
+        direct=iris*(.82+.13*visible)+min(.32,reflection)*finish.w*light;
+        direct+=sky*finish.w*.12*pow(1.-saturate(dot(dome,v)),3.);
+        indirect=base*f.levels.y*.38;
+    } else if (layer==Ink) {
+        direct=base*.89; indirect=base*.06;
+    } else if (hair) {
+        // Blend the root-to-tip UV axis with the projected fall direction.
+        // The two shifted lobes break up the wide highlight on a curled lock.
+        float3 fall=float3(0.,-1.,0.)+n*n.y;
+        float3 strand=normalize(basis.b*(basis.b.y>0.?-.51:.51)+fall*.70);
+        float primary=strandLobe(strand,h,n,.11+.036*micro.z,20.+12./finish.x);
+        float secondary=f.surfaceOptions.y>1.5 ? strandLobe(strand,h,n,-.17,22.) : 0.;
+        float spec=(.73*primary+.27*secondary)*smoothstep(-.16,.62,nl);
+        float roots=(1.-.095*smoothstep(.09,.18,rel.y))*(1.+.16*style.weave.w*micro.z);
+        direct=base*light*(.20+.49*band+.11*saturate(nl))*roots*mix(float3(1.),ramp,.50);
+        direct+=sqrt(base)*spec*finish.w*f.art.z*visible*.64;
+        direct+=rim*(cool*.047+base*.14)+base*sky*(.088*saturate(dot(-n,w))*(1.-nv));
+        indirect*=.92*mix(.87,1.,visible);
+    } else if (style.weave.w<0.) {
+        // Matte, light-trapping backing under the groom. Remains soft
+        // beyond the strand LOD cutoff and at the attachment seam.
+        direct=base*light*(.31+.35*band+.13*saturate(nl))*(1.+.10*micro.z);
+        direct+=sqrt(base)*(.055*pow(1.-nv,2.)+.085*rim)*cool;
+        indirect*=.94;
+    } else {
+        // Gold trim often shares the same atlas and draw as a fabric panel.
+        float trim=smoothstep(.14,.38,base.r-base.b)*smoothstep(.045,.18,base.g-base.b)
+                  *smoothstep(.08,.32,base.r)*smoothstep(.50,.76,base.g/max(.001,base.r));
+        if ((layer==Cloth || layer==Silk) && style.maps.y>=0.)
+            finish=mix(finish,float4(.32,.83,0.,.56),trim);
+        float energy=.21+.39*band+.22*saturate(nl);
+        direct=base*energy*(1.-.53*finish.y)*light*mix(float3(1.),ramp,.52);
+        float3 warp=normalize(basis.b-n*dot(n,basis.b));
+        direct+=paintedFabric(n,v,k,base,finish,light,cool,visible,layer,warp,style.weave.w);
+        direct*=1.+micro.z*(layer==Cloth?.075:layer==Leather?.047:.032);
+        direct+=rim*cool*(.035+.16*finish.y);
+        float authored=pow(saturate(dot(n,h)),clamp(style.specular.w,6.,110.));
+        direct+=min(style.specular.rgb,.28)*authored*visible*light*.23;
+    }
+    if (style.maps.y>.5 && style.weave.w>=0. && !skin && !eye && f.effects.w>.5) {
+        float3 axis=normalize(cross(float3(0.,1.,0.),v));
+        float2 sphereUV=.5+.495*float2(dot(n,axis),-dot(n,cross(v,axis)));
+        float3 sphere=sphereMap.sample(s,sphereUV).rgb;
+        if (style.maps.y<1.5) direct*=mix(float3(1.),sphere,.5);
+        else direct+=sphere*(.045+.48*finish.y+(hair?.056:0.))*(.36+.64*visible);
+    }
+    float3 result=pass==1?dye:pass==2?n*.5+.5:pass==3?direct:pass==4?indirect:
+                 pass==5?float3(visible):pass==6?float3(finish.x):pass==7?swatch(layer):direct+indirect;
+    if (pass==0) result=expressionLight(result,p,face,layer==Iris,f);
+    return half4(half3(result*coverage),half(coverage));
+}
+
+fragment half4 companionPortraitFragment(
+    Raster in [[stage_in]], constant Frame &f [[buffer(0)]], constant float4 &material [[buffer(1)]],
+    texture2d<float> color [[texture(0)]], texture2d<float> detail [[texture(1)]],
+    texture2d<float> roughness [[texture(2)]], texture2d<float> mask [[texture(3)]],
+    texture2d<float> occlusion [[texture(4)]], texture2d<float> micro [[texture(5)]],
+    texture2d<float> flow [[texture(6)]], texture2d<float> specular [[texture(7)]],
+    texture2d<float> diffusion [[texture(8)]], texture2d<float> pigment [[texture(9)]],
+    depth2d<float> shadow [[texture(10)]], sampler s [[sampler(0)]]
+#if COMPANION_RAYS
+    , primitive_acceleration_structure rig [[buffer(2)]]
+#endif
+) {
+    float kind=material.x, lod=f.world.y, alpha=1.;
+    float2 uv=in.uv;
+    float3 p=in.world, v=normalize(f.eyeTime.xyz-p);
+    float3 n=in.normal*rsqrt(max(dot(in.normal,in.normal),1.e-12));
+    n*=dot(n,v)<0.?-1.:1.;
+    float3 key=f.keyPosition.xyz-p, back=f.windowPosition.xyz-p, fill=f.fillPosition.xyz-p;
+    float3 k=normalize(key), w=normalize(back);
+    int pass=int(f.grade.z);
+    float3 fillTint=f.bounceColor.rgb/max(.01,max(f.bounceColor.r,max(f.bounceColor.b,f.bounceColor.g)));
+    if (pass!=0 && (kind==8. || kind==9.)) discard_fragment();
+    if (kind==8.) {
+        // CC5's occlusion shell darkens the eye corners and upper eyelid.
+        float corner=smoothstep(.17,.42,abs(uv.x-.5));
+        float a=.045+.19*corner+.22*(1.-smoothstep(.36,.52,uv.y));
+        return half4(half3(float3(.014,.004,.003)*a),half(a));
+    }
+    if (kind==9.) {
+        float gloss=.027+.19*pow(saturate(dot(n,normalize(k+v))),48.);
+        return half4(half3(f.keyColor.rgb*gloss*.26),half(gloss));
+    }
+    bool cards=kind==2. || kind==4. || kind==6.;
+    if (cards) {
+        float opacity=mask.sample(s,uv,bias(lod*.46)).r;
+        if (kind==4. && material.y>.5) opacity*=material.y>1.5 ? .36 : .68;
+        // The core owns depth. A second, non-writing pass blends fractional strands.
+        if (material.w>.5) {
+            if (opacity<.025 || opacity>=.78) discard_fragment();
+            alpha=smoothstep(.018,.82,opacity);
+        } else if (opacity<.78) discard_fragment();
+    }
+    float3 t=float3(0.,1.,0.);
+    Basis basis=tangentBasis(n,p,uv);
+    bool eye=kind==3. || kind==7.;
+    if (eye) {
+        // Finite corneal thickness displaces only the iris, keeping the sclera attached.
+        float3 ray=refract(-v,n,1./1.4);
+        float iris=1.-smoothstep(.088,.125,length(uv-.5));
+        uv+=float2(dot(ray,basis.t),dot(ray,basis.b))*(.028*iris);
+    }
+    float3 albedo=color.sample(s,uv,bias(lod)).rgb;
+    float ao=f.effects.y>.5 ? occlusion.sample(s,uv,bias(lod)).r : 1.;
+    float rough=roughness.sample(s,uv,bias(lod)).r;
+    float spec=.036, sss=f.surfaceOptions.z;
+    if (kind==1.) {
+        float3 map=detail.sample(s,uv,bias(lod)).xyz*2.-1.;
+        float strength=.58;
+        if (material.z>.5 && sss>1.5) {
+            float2 pores=micro.sample(s,uv*20.,bias(lod)).rg*2.-1.;
+            map.xy+=pores*float2(.20,-.20);
+        }
+        n=normalize(n+(basis.t*map.x-basis.b*map.y)*strength);
+        spec=.018+.019*specular.sample(s,uv,bias(lod)).r;
+        rough=clamp(.32+.44*rough,.39,.79);
+        if (sss>.5) sss+=.23*(diffusion.sample(s,uv,bias(lod)).r-.5);
+    } else if (kind==2.) {
+        float2 strand=flow.sample(s,uv,bias(lod)).rg*2.-1.;
+        float3 tangent=basis.t*strand.x-basis.b*strand.y;
+        t=normalize(dot(tangent,tangent)>.001?tangent:basis.b+float3(0.,1e-4,0.));
+        float dye=pigment.sample(s,uv,bias(lod)).r;
+        albedo*=mix(.36,1.,in.shade)*1.18*pow(max(dye,.01),2.2);
+        spec=.009+.015*specular.sample(s,uv,bias(lod)).r;
+        rough=.30+.43*rough;
+        ao=mix(.44,1.,ao);
+    } else if (kind==4. || kind==6.) {
+        if (kind==6.) albedo=float3(.021,.010,.007);
+        else if (material.y>.5) albedo*=.47;
+        else albedo*=.56;
+        spec=.011;rough=.76;
+    } else if (eye) {
+        rough=.24;
+        spec=.019;
+        albedo*=.74+.26*smoothstep(.35,.58,uv.y);
+    } else if (kind==5.) {
+        albedo*=.54;
+        rough=.44;
+    }
+    float visibility=shadowAmount(in.shadow,shadow,saturate(dot(n,k)),f.camera.w,.00155*f.levels.w);
+    if (f.effects.y>1.5) ao*=1.-.18*(1.-visibility);
+    if (kind==1.) visibility=mix(.13,1.,visibility);
+    float transmission=1.;
+#if COMPANION_RAYS
+    if (dot(n,w)>0.) transmission=backVisibility(p,n,w,rig);
+#endif
+    float3 keyFlux=.90*f.keyColor.rgb/(.70+.12*dot(key,key));
+    float3 windowFlux=f.levels.z*f.windowColor.rgb/(.78+.18*dot(back,back));
+    BRDF m={albedo,float3(spec),t,clamp(rough,.235,.97),eye?3.:kind,f.surfaceOptions.y,sss};
+    float3 lit=direct(n,v,k,keyFlux,m,visibility)+direct(n,v,w,windowFlux,m,transmission*(kind==2.?.48:.75));
+    float wrap=saturate((dot(n,normalize(fill))+.36)*.735);
+    float3 indirect=albedo*mix(float3(1.),fillTint,.55)*f.levels.x*wrap;
+    indirect+=(indirectLight(n,f)*albedo*(f.levels.y*3.0)+reflectedLight(n,v,m,f)*f.levels.z)*ao;
+    if (eye) lit+=keyFlux*(.77*visibility*cornealHighlight(n,v,k));
+    if (kind==2. && f.surfaceOptions.y>.5) {
+        float rim=pow(1.-saturate(dot(n,v)),2.)*saturate(dot(n,w)+.48);
+        lit+=windowFlux*(.032+.017*f.surfaceOptions.y)*rim*transmission;
+    }
+    float3 result=pass==1?albedo:pass==2?n*.5+.5:pass==3?lit:pass==4?indirect:pass==5?float3(visibility):pass==6?float3(rough):pass==7?fract(kind*float3(.27,.53,.77)):lit+indirect;
+    if (pass==0) result=expressionLight(result,p,kind==1. && material.z>.5,eye,f);
+    return half4(half3(result*alpha),half(alpha));
+}
+struct CinemaRaster { float4 screen [[position]]; float2 uv; };
+vertex CinemaRaster companionCompositeVertex(uint vertexIndex [[vertex_id]]) {
+    const float2 c=float2((vertexIndex<<1)&2,vertexIndex&2);
+    return {float4(c*2.-1.,0.,1.),float2(c.x,1.-c.y)};
+}
+static float cameraDepth(float d,float near,float far) {
+    return near*far/max(.0001,far-d*(far-near));
+}
+// ACES fitted display curve followed by the sRGB transfer function.
+static float3 encodeDisplay(float3 y) {
+    y=saturate(y);
+    return mix(y*12.92,1.055*pow(y,float3(1.0/2.4))-.055,step(float3(.0031308),y));
+}
+static float3 filmlike(float3 x,float shoulder) {
+    // Compress by the strongest channel to maintain the hue of bright paint.
+    x=max(x,0.);
+    float peak=max(.0001,max(x.r,max(x.g,x.b)));
+    float knee=mix(.81,.38,shoulder);
+    float mapped=peak<=knee ? peak : knee+(1.-knee)*(1.-exp(-(peak-knee)/(1.-knee)));
+    return encodeDisplay(x*(mapped/peak));
+}
+
+constexpr sampler linearTap(coord::normalized,address::clamp_to_edge,filter::linear);
+constexpr sampler depthTap(coord::normalized,address::clamp_to_edge,filter::nearest);
+
+static float luminance(half3 rgb) {
+    return float(dot(rgb,half3(.2126h,.7152h,.0722h)));
+}
+
+// A directional two-tap resolve on edges. The higher level extends the span
+// only if the outer taps stay inside the measured local luminance range.
+static half4 fxaa(texture2d<half> hdr,float2 uv,float2 px,half4 center,float quality) {
+    float nw=luminance(hdr.sample(linearTap,uv+px*float2(-1.,-1.)).rgb);
+    float ne=luminance(hdr.sample(linearTap,uv+px*float2( 1.,-1.)).rgb);
+    float sw=luminance(hdr.sample(linearTap,uv+px*float2(-1., 1.)).rgb);
+    float se=luminance(hdr.sample(linearTap,uv+px*float2( 1., 1.)).rgb);
+    float lo=min(min(nw,ne),min(sw,se)),hi=max(max(nw,ne),max(sw,se));
+    float c=luminance(center.rgb);
+    lo=min(lo,c);
+    hi=max(hi,c);
+    if (hi-lo<max(.017,hi*.115)) return center;
+    float2 tangent=float2((sw+se)-(nw+ne),(nw+sw)-(ne+se));
+    float epsilon=max(.0078125,(nw+ne+sw+se)*.03125);
+    float span=quality>1.5 ? 7. : 4.;
+    tangent=clamp(tangent/(min(abs(tangent.x),abs(tangent.y))+epsilon),-span,span)*px;
+    half4 inner=(hdr.sample(linearTap,uv-tangent/6.)+hdr.sample(linearTap,uv+tangent/6.))*.5h;
+    if (quality<1.5) return inner;
+    half4 outer=inner*.5h+(hdr.sample(linearTap,uv-tangent*.5)+
+                          hdr.sample(linearTap,uv+tangent*.5))*.25h;
+    float level=luminance(outer.rgb);
+    return level<lo || level>hi ? inner : outer;
+}
+
+// Samples on opposing sides compensate for a planar depth slope. Discard
+// far depth breaks so that defocused light does not halo the portrait.
+static float screenContact(depth2d<float> depth,float2 uv,float2 px,float z,float near,float far) {
+    float2 axes[4]={float2(1.,0.),float2(0.,1.),float2(.707,.707),float2(-.707,.707)};
+    float occ=0.;
+    for (int i=0;i<4;i++) {
+        float2 radius=axes[i]*px*(i<2 ? 4. : 8.);
+        float a=z-cameraDepth(depth.sample(depthTap,uv-radius),near,far);
+        float b=z-cameraDepth(depth.sample(depthTap,uv+radius),near,far);
+        float local=1.-smoothstep(.024,.145,max(abs(a),abs(b)));
+        occ+=local*smoothstep(.001,.012,a+b);
+    }
+    return 1.-occ*.065;
+}
+
+// A defocused rectangle is the difference between two soft edge integrals.
+// All coordinates are heights in the image plane, so the lens stays circular
+// when the view rotates or changes size. There is no world mesh or sky texture.
+static float band(float p,float low,float high,float softness) {
+    return smoothstep(low-softness,low+softness,p)-smoothstep(high-softness,high+softness,p);
+}
+static float glint(float2 d,float radius) {
+    float r2=dot(d,d)/(radius*radius);
+    return (1.-smoothstep(.37,1.39,r2))*.68 + .32*exp2(-1.31*r2);
+}
+static float3 companionLandscape(float2 uv,constant Frame &f,int scene);
+static float3 reflectedPortrait(texture2d<half> hdr,float2 uv,float3 environment,constant Frame &f);
+
+static float3 companionHalloween(float2 uv,constant Frame &f,thread float &distance);
+static float3 goldenBackdrop(float2 uv,constant Frame &f,float night);
+static float3 blueBackdrop(float2 uv,constant Frame &f,float night);
+static float3 candleNight(float2 uv,constant Frame &f);
+static float3 rainWindow(float2 uv,constant Frame &f,float night);
+static float3 candleRoom(float2 uv,constant Frame &f);
+static float3 companionAir(float3 rgb,float distance,float2 uv,constant Frame &f);
+static float3 companionShadowTone(constant Frame &f);
+
+static float4 companionBackground(float2 uv, constant Frame &f) {
+    // Uniform branches. In steady state exactly one backdrop runs. Blend in
+    // scene-linear HDR, before the shared exposure, vignette and film curve.
+    float3 rgb=0.;
+    float night=f.daylight.x, distance=5.8*(f.moods.x+f.moods.y+f.moods.z+f.landscapes.w);
+    if (f.moods.x>0.) rgb+=goldenBackdrop(uv,f,night)*f.moods.x;
+    if (f.moods.y>0.) rgb+=blueBackdrop(uv,f,night)*f.moods.y;
+    if (f.landscapes.w>0.) rgb+=rainWindow(uv,f,night)*f.landscapes.w;
+    if (f.moods.z>0.) {
+        // Louvred sun by day, three candles after dark.
+        if (night<1.) rgb+=candleRoom(uv,f)*(f.moods.z*(1.-night));
+        if (night>0.) rgb+=candleNight(uv,f)*(f.moods.z*night);
+    }
+    if (f.moods.w>0.) {
+        float depth;
+        rgb+=companionHalloween(uv,f,depth)*f.moods.w;
+        distance+=f.moods.w*depth;
+    }
+    for(int i=0;i<3;i++) {
+        if(f.landscapes[i]>0.) {
+            rgb+=companionLandscape(uv,f,i)*f.landscapes[i];
+            distance+=f.landscapes[i]*mix(38.,4.,smoothstep(.51,1.,uv.y));
+        }
+    }
+    // Store the background plane's distance behind the subject in metres.
+    return float4(companionAir(rgb,distance,uv,f),distance);
+}
+fragment half4 companionWindowLight(CinemaRaster in [[stage_in]],constant Frame &f [[buffer(2)]]) {
+    return half4(companionBackground(in.uv,f));
+}
+
+// The chooser samples the same landscape at a fixed time, without the model.
+fragment half4 companionSceneCard(CinemaRaster in [[stage_in]],constant Frame &f [[buffer(2)]]) {
+    float3 rgb=filmlike(companionBackground(in.uv,f).rgb*exp2(f.lighting.ambient.w),f.grade.y);
+    return half4(half3(rgb),1.h);
+}
+
+// Her pages replace the room with night and one light behind her, whose hue
+// comes from the latest diary entry. Buffer 4 is zero everywhere else.
+struct BondGlow { float4 halo; float4 air; float4 edge; float4 heart; };
+
+// A hairline of cool light just outside her silhouette keeps dark edges off
+// the dark page. Only the subject's coverage is read, never its color.
+static float bondRim(texture2d<half> hdr,float2 uv,float2 px,float aspect) {
+    constexpr float2 ring[]={float2(1.,0.),float2(-1.,0.),float2(0.,1.),float2(0.,-1.),
+        float2(.7,.7),float2(-.7,.7),float2(.7,-.7),float2(-.7,-.7)};
+    float near=0.,wide=0.;
+    for (int i=0;i<8;i++) {
+        float2 d=ring[i]*float2(1./aspect,1.);
+        near+=float(hdr.sample(linearTap,uv+d*.0028).a);
+        wide+=float(hdr.sample(linearTap,uv+d*.0100).a)*.6+float(hdr.sample(linearTap,uv+d*.0190).a)*.4;
+    }
+    return .20*near*.125+.17*wide*.125;
+}
+
+// Display values, so the page is the same obsidian as the rest of the app.
+static float3 bondPage(float2 uv,float2 pixel,float time,constant BondGlow &g,float aspect) {
+    float slow=time*g.air.x;
+    float3 page=mix(float3(12.,15.,24.),float3(6.,7.,11.),smoothstep(.02,.60,uv.y))/255.;
+    // Wider when she stands closer, so it always clears her hair.
+    float2 p=float2((uv.x-g.edge.y)*aspect,uv.y-g.air.z)/g.edge.x;
+    float2 drift=float2(.016*sin(.31*slow)+.007*sin(.53*slow+2.),.013*sin(.23*slow+1.1));
+    // A bright heart close to her hair, a wide soft fall, and one loose lobe
+    // that wanders, so the light is never a perfect disc.
+    float2 a=(p-drift)/float2(.165,.175), b=(p+drift*.6-float2(0.,.02))/float2(.30,.30);
+    float2 c=(p-float2(.085,-.075)-2.4*drift.yx)/float2(.12,.13);
+    float breath=1.+.09*sin(.50*slow);
+    float light=.10*exp(-dot(a,a))*breath+.085*exp(-dot(b,b))+.035*exp(-dot(c,c))*(1.+.16*sin(.37*slow+2.4));
+    light*=1.-smoothstep(g.air.z+.14*g.edge.x,g.air.z+.46*g.edge.x,uv.y);
+    light*=1.-.75*g.air.y;
+    page+=g.halo.rgb*light*(1.-page);
+    page*=1.-.42*smoothstep(.36,.86,length((uv-float2(.5,.40))*float2(.86,1.)));
+    // Film grain under two percent, and enough to break up any banding.
+    return page+(hash21(floor(pixel))-.5)*.018;
+}
+
+static float heartDistance(float2 p) {
+    p.x=abs(p.x);
+    if (p.y+p.x>1.) return length(p-float2(.25,.75))-.3535534;
+    float2 a=p-float2(0.,1.),b=p-.5*max(p.x+p.y,0.);
+    return sqrt(min(dot(a,a),dot(b,b)))*sign(p.x-p.y);
+}
+
+fragment half4 companionCompositeFragment(CinemaRaster in [[stage_in]],
+    texture2d<half> hdr [[texture(0)]],depth2d<float> depth [[texture(1)]],
+    texture2d<half> light [[texture(2)]], constant Frame &frame [[buffer(2)]],
+    constant float4 &caption [[buffer(3)]], constant BondGlow &bond [[buffer(4)]]) {
+    float2 px=1./float2(hdr.get_width(),hdr.get_height());
+    float2 uv=in.uv;
+    // Only the subject and its depth buffer share the jittered projection.
+    float2 subjectUV=uv+frame.rasterOffset;
+    half4 subject=hdr.sample(linearTap,subjectUV);
+    if (frame.surfaceOptions.w>.5 && frame.surfaceOptions.w<2.5 && subject.a>.0h)
+        subject=fxaa(hdr,subjectUV,px,subject,frame.surfaceOptions.w);
+    if (frame.grade.z>.5) {
+        float3 debug=float3(subject.rgb);
+        if (frame.grade.z<5. && frame.grade.z!=2.) debug=encodeDisplay(debug);
+        return half4(half3(debug),1.h);
+    }
+    float open=bond.halo.w;
+    float dissolve=open>0. ? pow(1.-open*smoothstep(bond.air.w,bond.edge.w,uv.y),1.45)*(1.-bond.air.y) : 1.;
+    if (open>0.) subject*=half(dissolve);
+    half3 scene=subject.rgb;
+    // The room's lamps are gone, so her own light comes up a little.
+    scene*=half(1.+.30*open);
+    if (subject.a>.995h) {
+        if (frame.effects.y>2.5) {
+            float near=frame.camera.y,far=frame.camera.z;
+            float axial=cameraDepth(depth.sample(depthTap,subjectUV),near,far);
+            scene*=half(screenContact(depth,subjectUV,px,axial,near,far));
+        }
+    } else {
+        float4 backdrop=float4(light.sample(linearTap,uv));
+        float3 environment=backdrop.rgb;
+        if (frame.surfaceOptions.x>.5 && frame.effects.z>1.5) {
+            // The defocus kernel never reads character pixels. Foreground
+            // strands and highlights remain sharp across depth discontinuities.
+            float focus=max(.5,frame.camera.x);
+            float coc=saturate(1./focus-1./(focus+backdrop.w));
+            float2 d=(.55+1.6*coc)/float2(light.get_width(),light.get_height());
+            constexpr float2 axis[]={float2(1.,.3),float2(-1.,-.3),float2(.3,-1.),float2(-.3,1.)};
+            float3 sum=0.,bloom=0.;
+            float weight=0.;
+            for(int i=0;i<4;i++) {
+                float4 sample=float4(light.sample(linearTap,uv+d*axis[i]));
+                float w=1./(1.+abs(sample.w-backdrop.w));
+                sum+=sample.rgb*w;
+                weight+=w;
+                bloom+=max(0.,sample.rgb-1.)*w;
+            }
+            environment=mix(environment,sum/max(.001,weight),.50*coc);
+            environment+=min(.13,bloom*(.041/max(.001,weight)));
+        }
+        if (frame.effects.w>=1. && uv.y>.55 && any(frame.landscapes.xyz>0.))
+            environment=reflectedPortrait(hdr,uv,environment,frame);
+        environment*=1.-open;
+        scene+=half3(environment)*(1.h-subject.a);
+    }
+    // Progressive defocus follows the keyboard and the lower safe edge.
+    // Integrate the two premultiplied layers together to avoid dark fringes.
+    float edge=frame.keyColor.w;
+    float blurWeight=smoothstep(edge-.18,edge+.02,uv.y);
+    if (uv.y>=edge+.02) blurWeight=0.;
+    blurWeight*=1.-open;
+    if (caption.z>0.) {
+        float2 p=abs(uv-caption.xy)/caption.zw;
+        float2 feather=1.-smoothstep(float2(.69,.38),float2(1.),p);
+        blurWeight=max(blurWeight,feather.x*feather.y);
+    }
+    if (blurWeight>.001) {
+        float2 d=px*(1.+6.*blurWeight);
+        half3 sum=scene*2.h;
+        constexpr float2 ring[]={float2(.93,.37),float2(-.93,-.37),float2(-.37,.93),
+            float2(.37,-.93),float2(.33,.19),float2(-.33,-.19),float2(-.19,.33),float2(.19,-.33)};
+        for (uint i=0;i<8;++i) {
+            float2 at=uv+d*ring[i];
+            half4 tap=hdr.sample(linearTap,at+frame.rasterOffset);
+            sum+=tap.rgb+light.sample(linearTap,at).rgb*(1.h-tap.a);
+        }
+        scene=mix(scene,sum*.1h,half(blurWeight));
+    }
+    if (frame.screen.z>0.) {
+        float bottom=smoothstep(frame.screen.z-.103,frame.screen.z,uv.y);
+        scene=mix(scene,light.sample(linearTap,uv).rgb,half(bottom));
+    }
+    float3 color=float3(scene);
+    float3 shadowTone=companionShadowTone(frame);
+    color*=mix(shadowTone,float3(1.03,1.,.972),smoothstep(.028,.56,luminance(scene)));
+    color*=1.-.115*smoothstep(.27,.71,length(uv-.5));
+    float temp=frame.grade.w;
+    color*=exp2(frame.grade.x)*float3(1.-.21*temp,1.-.03*abs(temp),1.+.32*temp);
+    if (frame.windowColor.w>.5) color=float3(dot(color,float3(.2126,.7152,.0722)));
+    float3 graded=filmlike(color,frame.grade.y);
+    if (open>0.) {
+        float3 page=bondPage(uv,in.screen.xy,frame.eyeTime.w,bond,frame.world.w);
+        page+=mix(bond.halo.rgb,float3(1.),.35)*bondRim(hdr,subjectUV,px,frame.world.w)*dissolve*dissolve;
+        graded+=page*open*(1.-float(subject.a));
+    }
+    if (bond.heart.w>.001) {
+        // A small heart that has just left her fingertips.
+        float time=frame.eyeTime.w, grow=bond.heart.w;
+        float size=.0185*(.35+.65*grow)*(1.+.05*sin(2.1*time));
+        float2 q=(uv-bond.heart.xy)*float2(bond.heart.z,1.);
+        q.y+=.030+.0035*sin(1.3*time);
+        float tilt=.16+.07*sin(.9*time);
+        q=float2(q.x*cos(tilt)-q.y*sin(tilt),q.x*sin(tilt)+q.y*cos(tilt));
+        float2 h=float2(q.x,-q.y)/size+float2(0.,.5);
+        float d=heartDistance(h), edgeWidth=px.y/size;
+        float fill=(1.-smoothstep(-edgeWidth,edgeWidth,d))*smoothstep(0.,.35,grow);
+        float shine=exp2(-22.*dot(h-float2(-.24,.80),h-float2(-.24,.80)));
+        float3 gold=mix(float3(1.,.66,.16),float3(1.,.86,.36),saturate(h.y))+.30*shine;
+        graded+=float3(1.,.62,.16)*(.34*grow*exp2(-3.2*max(0.,d)))*(1.-fill);
+        graded=mix(graded,gold,fill);
+    }
+    // Sub-LSB stationary dither before conversion to the unorm drawable.
+    graded+=(hash21(in.screen.xy)-.5)/255.;
+    return half4(half3(saturate(graded)),1.h);
+}
+
+// From her page into a film of her and back. Progress runs both ways, so the
+// return is the same journey in reverse.
+struct Portal { float4 state; float4 film; float4 fade; float2 axis; };
+
+fragment half4 companionPortal(CinemaRaster in [[stage_in]],texture2d<half> page [[texture(0)]],
+    texture2d<half> film [[texture(1)]],constant Portal &g [[buffer(0)]]) {
+    constexpr sampler mirror(filter::linear,address::mirrored_repeat);
+    float t=g.state.x,force=g.state.y,time=g.state.w;
+    float2 aspect=float2(g.state.z,1.),uv=in.uv,eye=float2(g.axis.x,g.fade.z);
+    float2 p=(uv-eye)*aspect;
+    float r=length(p),lower=1.-smoothstep(g.fade.y-.12,g.fade.y+.03,uv.y);
+    // Everything below her name stays still and readable.
+    // Space winds up around her face and lets go again.
+    float twist=1.05*force*exp(-3.4*r)*lower;
+    float2 q=float2(p.x*cos(twist)-p.y*sin(twist),p.x*sin(twist)+p.y*cos(twist))/aspect;
+    // The page rushes past while the film arrives from the far end.
+    float leave=mix(1.,1./(1.+2.5*smoothstep(0.,.60,t)),g.fade.w*lower);
+    float arrive=mix(1.,1.+1.35*(1.-smoothstep(.40,1.,t)),g.fade.w);
+    float cross=is_null_texture(film) ? 0. : smoothstep(.43,.60,t);
+    int taps=force>.004 ? 14 : 1;
+    float jitter=taps>1 ? hash21(in.screen.xy+floor(time*60.)) : 0.;
+    float3 a=0.,b=0.,weight=0.;
+    for (int i=0;i<taps;i++) {
+        float k=(float(i)+jitter)/float(taps);
+        // Each step along the blur favors one end of the spectrum.
+        float3 w=taps>1 ? .35+float3(1.-k,1.-abs(2.*k-1.),k)*1.3 : float3(1.);
+        float s=1.-.50*force*k*smoothstep(0.,.30,r);
+        if (cross<1.) a+=float3(page.sample(mirror,eye+q*leave*s).rgb)*w;
+        if (cross>0.) {
+            float2 at=eye+q*arrive*s;
+            b+=float3(film.sample(mirror,float2((at.x-eye.x)*g.film.x+.5,(at.y-g.film.z)*g.film.y)).rgb)*w;
+        }
+        weight+=w;
+    }
+    a/=weight; b/=weight;
+    if (cross>=1.) a=float3(page.sample(mirror,uv).rgb);
+    // Keep the clock and the controls readable, and let the film sink into the page.
+    b*=mix(.60,1.,smoothstep(0.,.15,uv.y));
+    float seen=cross*(1.-smoothstep(g.fade.x,g.fade.y,uv.y));
+    float3 color=mix(a,b,seen);
+    if (force>.004) {
+        float turn=atan2(p.y,p.x)/(2.*M_PI_F)+.5;
+        float lit=0.;
+        float3 streaks=0.;
+        for (int layer=0;layer<2;layer++) {
+            float lanes=turn*(layer==0 ? 72. : 131.),lane=floor(lanes);
+            float h=hash21(float2(lane,7.+float(layer)*31.)),m=hash21(float2(lane,91.+float(layer)*17.));
+            float along=fract(h*17.+.62*log(r+.03)-(2.3+1.4*m)*t);
+            float body=smoothstep(0.,.55,along)*(1.-smoothstep(.80,1.,along));
+            float across=fract(lanes)-.5;
+            lit=body*exp(-across*across*(26.+70.*m))*pow(h,3.5);
+            streaks+=lit*mix(float3(1.,.82,.56),float3(.78,.87,1.),step(.72,m));
+        }
+        color+=streaks*force*1.5*smoothstep(.04,.26,r)*lower;
+        // One soft bloom at the far end. Never a hard flash.
+        color+=float3(1.,.88,.68)*(.46*force*force*exp(-r*r*34.));
+    }
+    // The journal to the side remains still and legible throughout playback.
+    if (g.axis.y>0.) {
+        float edge=smoothstep(g.axis.y*.68,g.axis.y,abs(uv.x-eye.x));
+        color=mix(color,float3(page.sample(mirror,uv).rgb),edge);
+    }
+    return half4(half3(saturate(color+(hash21(in.screen.xy)-.5)/255.)),1.h);
+}
+// Jittered HDR reconstruction. Reproject current depth, then clip the previous
+// sample to the current neighborhood to reject motion of lips, lashes and fibers.
+fragment half4 yunaTemporal(CinemaRaster in [[stage_in]],texture2d<half> current [[texture(0)]],
+    texture2d<half> prior [[texture(1)]], depth2d<float> depth [[texture(2)]],
+    constant float4x4 &reproject [[buffer(0)]], constant float &blend [[buffer(1)]]) {
+    float2 uv=in.uv;
+    half4 c=current.sample(linearTap,uv);
+    if (blend<=0. || c.a==0.h) return c;
+    float4 clip=float4(uv*float2(2.,-2.)+float2(-1.,1.),depth.sample(depthTap,uv),1.);
+    float4 prev=reproject*clip;
+    float2 old=prev.xy/prev.w*float2(.5,-.5)+.5;
+    if (any(old<0.) || any(old>1.)) return c;
+    float2 dx=float2(1./float(current.get_width()),0.),dy=float2(0.,1./float(current.get_height()));
+    half4 a=current.sample(linearTap,uv+dx),b=current.sample(linearTap,uv-dx);
+    half4 d=current.sample(linearTap,uv+dy),e=current.sample(linearTap,uv-dy);
+    half4 lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));
+    half4 h=prior.sample(linearTap,old);
+    half confidence=1.h-smoothstep(.035h,.22h,abs(h.g-c.g)+abs(h.a-c.a)*.45h);
+    return mix(c,clamp(h,lo,hi),half(blend)*confidence);
+}

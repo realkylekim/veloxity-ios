@@ -1,0 +1,466 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Shared with EffectShape and EffectSpace. Effect recipes and timing live on
+// the CPU. Only the closed-form integration and rendering enter this library.
+enum Form : uint {
+    Heart, GlassHeart, JellyHeart, AnimeHeart, HeartDust, BokehHeart,
+    Sparkle, Star, Glint, Anger, Impact, Pulse, Steam, Streak, Shard,
+    Exclamation, Question, Sweat, Ellipsis, Sleepy, Tear, Dust, Blossom, Ribbon,
+    Halo
+};
+enum Space : uint { World, Character, Bone, Screen };
+
+struct Camera {
+    float4x4 projection, head, chest;
+    float4 right, up, toward, lens, key, sky, screen, controls;
+};
+struct Emitter {
+    uint4 ids;
+    float4 position, spread, velocity, acceleration, timing, motion;
+    float4 start, end, material, curve;
+};
+struct Particle {
+    uint4 ids;
+    float4 center;      // position in emitter space, radius
+    float4 tint;
+    float4 material;
+    float4 pose;        // roll, yaw, squash, normalised time
+    float4 trail;       // derivative of the ballistic path, shutter interval
+    float4 curvature;   // acceleration and visibility
+    float4 cycle;       // phase, analytic blur, seconds, bloom
+};
+static_assert(sizeof(Particle) == 128 && sizeof(Emitter) == 176 && sizeof(Camera) == 320, "Particle ABI");
+struct HullVertex { float4 position, normal; };
+
+static float seedUnit(uint n) {
+    n ^= n >> 16u;
+    n *= 0x7feb352du;
+    n ^= n >> 15u;
+    n *= 0x846ca68bu;
+    return float(n ^ (n >> 16u)) * (1.0f / 4294967296.f);
+}
+static float3 asWorld(float3 p, uint space, constant Camera &camera) {
+    if (space == Bone) return (camera.head * float4(p,1)).xyz;
+    if (space == Character) return (camera.chest * float4(p,1)).xyz;
+    return p;
+}
+static float3 asVector(float3 v, uint space, constant Camera &camera) {
+    if (space == Bone) return (camera.head * float4(v,0)).xyz;
+    if (space == Character) return (camera.chest * float4(v,0)).xyz;
+    return v;
+}
+static float2 rotated(float2 p, float angle) {
+    float c = cos(angle), s = sin(angle);
+    return float2(c*p.x - s*p.y, s*p.x + c*p.y);
+}
+
+// t is seconds from the particle's own birth. Evaluating this path at any
+// presentation time gives the same result, including after a skipped tick.
+static Particle evolve(constant Emitter &e, uint index, constant Camera &c) {
+    Particle p = {};
+    float seconds = e.timing.x - e.timing.z * float(index);
+    float t = seconds / max(0.001f,e.timing.y);
+    if (t < 0.f || t >= 1.f) return p;
+    uint shape = e.ids.x;
+    uint seed = e.ids.w + 374761393u * index;
+    float phase = seedUnit(seed ^ 253901u) * (2.f * M_PI_F);
+    float3 variation = float3(seedUnit(seed),seedUnit(seed ^ 648367u),seedUnit(seed ^ 2097593u))*2.f-1.f;
+    float theta = 2.f*M_PI_F*(float(index)+0.12f*variation.z)/max(1.f,e.timing.w);
+    float3 fan = float3(-sin(theta),cos(theta),0.f);
+    float3 v = e.velocity.xyz + fan * e.motion.z;
+    float3 a = e.acceleration.xyz;
+    float motion = c.screen.z;
+    float strength = saturate(e.acceleration.w);
+    float3 birth = e.position.xyz + e.spread.xyz * variation;
+    float3 position = birth + motion * (v + 0.5f*a*seconds)*seconds;
+    float orbit = theta + seconds*1.75f*motion;
+    position.xz += float2(sin(orbit),cos(orbit))*e.motion.y;
+    float sway = seconds*4.4f + phase;
+    position += motion * e.motion.x * float3(sin(sway), 0.37f*cos(sway*1.43f),0.4f*sin(sway*0.85f));
+    float progress = t / max(0.04f,e.curve.x);
+    float rise = smoothstep(0.f,1.f,progress);
+    float overshoot = e.material.w * exp(-2.8f*max(0.f,progress-1.f)) * sin(5.6f*(progress-0.78f));
+    float pulse = rise * (1.f + motion*overshoot);
+    float alpha = smoothstep(0.f,max(0.02f,e.curve.y),t) * (1.f-smoothstep(e.curve.z,1.f,t));
+    float roll = e.spread.w + motion*(seconds*e.velocity.w + sin(sway)*0.065f);
+    float squash = 1.f;
+    float yaw = motion*(0.33f*sin(sway*0.73f) + 0.17f*sin(phase));
+    if (shape <= BokehHeart) {
+        // Condensation, overshoot, a softer secondary beat and upward drift.
+        float phaseOffset = (t-0.43f)*12.f;
+        float beat = exp(-phaseOffset*phaseOffset);
+        if (shape == JellyHeart) pulse *= 1.f + motion*0.16f*beat;
+        squash += motion*((shape == JellyHeart ? 0.24f : 0.09f)*sin(t*25.f)*exp(-t*3.5f) - 0.12f*beat);
+        roll += motion * 0.14f*sin(phase + t*4.2f);
+        position.y += motion*0.004f*sin(phase + t*6.f);
+    } else if (shape == Anger) {
+        float tension = exp(-5.8f*t);
+        squash += 0.27f * motion * sin(31.f*t) * tension;
+        roll += motion*(0.20f*sin(27.f*t)*tension - 0.08f*t);
+        pulse *= 1.f + 0.085f*motion*sin(14.f*t);
+    } else if (shape == Impact || shape == Streak) {
+        if (e.motion.z > 0.f) roll += theta;
+        squash += 0.30f*motion*sin(t*M_PI_F);
+    } else if (shape == Question || shape == Sleepy || shape == Ellipsis) {
+        roll += motion*0.095f*sin(6.f*t);
+        position.y += motion*0.005f*sin(t*2.f*M_PI_F);
+    } else if (shape == Sparkle || shape == Star || shape == Glint) {
+        pulse *= 1.f + motion*0.14f*sin(phase+12.f*t);
+    } else if (shape == Tear || shape == Sweat) {
+        squash += motion*0.22f*smoothstep(0.2f,0.7f,t);
+    }
+    float size = mix(1.f,pulse, min(1.f,motion));
+    if (shape != Pulse && shape != Steam) size *= 1.f - 0.33f*smoothstep(0.71f,1.f,t)*motion;
+    if (e.timing.w > 1.f) size *= 1.f + variation.x*0.13f;
+    float radius = 0.5f*e.position.w * max(0.001f,size) * (0.78f + 0.22f*strength);
+    if (c.controls.w > 0.f) {
+        // Reduced Motion preserves a stationary, softly dissolving accent.
+        alpha *= 0.60f;
+        position = birth;
+        radius *= 0.80f;
+    }
+    p.ids = e.ids;
+    p.center = float4(position, radius);
+    p.tint = mix(e.start, e.end, powr(saturate(t),max(0.08f,e.curve.w)));
+    p.tint.w *= alpha * e.motion.w * (0.70f + 0.30f*strength);
+    p.material = e.material;
+    p.pose = float4(roll,yaw,squash,t);
+    p.trail = float4(motion*(v + a*seconds),min(seconds, 0.34f));
+    p.curvature = float4(motion*a,1.f);
+    float distance = abs((c.projection * float4(asWorld(p.center.xyz,e.ids.y,c),1)).w - c.lens.x);
+    float coc = smoothstep(0.06f,0.62f,distance) * saturate(c.lens.w);
+    p.cycle = float4(phase, coc, seconds, e.material.z * c.screen.w);
+    return p;
+}
+
+static float4 centerClip(thread const Particle &p,constant Camera &c) {
+    float4 head = c.projection * c.head[3];
+    if (p.ids.y == Screen) {
+        head.xy += 2.f * head.w * p.center.xy * float2(c.screen.x/c.screen.y,1);
+        return head;
+    }
+    float4 clip = c.projection * float4(asWorld(p.center.xyz,p.ids.y,c),1);
+    // Keep primary facial marks inside narrow portrait crops. Only slide to
+    // a silhouette edge above the eyes; never drag a symbol across a pupil.
+    if (p.ids.y == Bone && p.ids.x != Ribbon && clip.w > 0.03f) {
+        float2 scale = float2(length((c.projection*c.right).xy),length((c.projection*c.up).xy));
+        float2 margin = min(float2(0.72f), p.center.w*scale*1.22f/clip.w + 0.026f);
+        float2 ndc = clip.xy/clip.w;
+        float2 bounded = clamp(ndc,margin-1.f,1.f-margin);
+        float2 delta = (bounded - head.xy/max(0.001f,head.w))*head.w/scale;
+        if (abs(delta.x) > 0.066f || abs(delta.y) > 0.045f) {
+            clip.xy = mix(ndc,bounded,smoothstep(0.f,0.08f,length(ndc-bounded)))*clip.w;
+        }
+    }
+    return clip;
+}
+
+// Exactly one 64-thread group. Stable ranks keep overlapping shapes in
+// back-to-front order, with seed order as a tie break and no CPU readback.
+kernel void emotionUpdate(constant Camera &c [[buffer(0)]], constant Emitter *packets [[buffer(1)]],
+                          device Particle *pool [[buffer(2)]], uint i [[thread_index_in_threadgroup]]) {
+    threadgroup float depths[64];
+    const uint count = min(64u,uint(c.controls.x));
+    Particle p = {};
+    float depth = -1.f;
+    if (i < count) {
+        uint j = i;
+        for (uint k = 0; k < uint(c.controls.y); ++k) {
+            uint amount = uint(packets[k].timing.w);
+            if (j < amount) {
+                p = evolve(packets[k],j,c);
+                break;
+            }
+            j -= amount;
+        }
+        if (p.curvature.w > 0.f) {
+            float4 clip = centerClip(p,c);
+            float extra = 0.12f + 2.f*p.center.w*length((c.projection*c.right).xy);
+            if (clip.w <= c.lens.y || clip.w >= c.lens.z || any(abs(clip.xy) > clip.w + extra)) {
+                p.curvature.w = 0.f;
+            } else { depth = clip.w; }
+        }
+    }
+    depths[i] = depth;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (i >= count) return;
+    uint rank = 0;
+    for (uint j = 0; j < count; ++j) {
+        rank += uint(depths[j] > depth || (depths[j] == depth && j < i));
+    }
+    pool[rank] = p;
+}
+
+struct Raster {
+    float4 position [[position]];
+    float2 uv;
+    half4 tint;
+    half4 material;
+    half3 normal;
+    float4 effects;
+    uint shape [[flat]];
+    uint additive [[flat]];
+    float axial;
+};
+static float3 rotateHull(float3 v, float roll, float yaw) {
+    v.xz = rotated(v.xz,yaw);
+    v.xy = rotated(v.xy,roll);
+    return v;
+}
+
+vertex Raster emotionGeometry(uint v [[vertex_id]], uint instance [[instance_id]],
+                              constant Camera &c [[buffer(0)]], device const Particle *pool [[buffer(1)]],
+                              device const HullVertex *mesh [[buffer(2)]]) {
+    Raster out = {};
+    out.position = float4(2,2,2,1);
+    Particle p = pool[instance];
+    if (p.curvature.w == 0.f) return out;
+    const uint shape = p.ids.x;
+    bool hull = shape <= JellyHeart && c.controls.z > 0.f;
+    bool trail = shape == Ribbon;
+    if (!hull && v >= (trail ? 48u : 6u)) return out;
+    float4 center = centerClip(p,c);
+    float radius = p.center.w;
+    float3 displacement = 0;
+    out.shape = shape;
+    out.additive = p.ids.z;
+    out.tint = half4(p.tint);
+    out.material = half4(p.material);
+    out.effects = float4(p.pose.w,p.cycle.y,p.cycle.z,p.cycle.w);
+    out.normal = half3(0,0,1);
+    constexpr float2 quad[] = {float2(-1,-1),float2(1,-1),float2(-1,1),float2(-1,1),float2(1,-1),float2(1,1)};
+    if (hull && v >= 6u) {
+        HullVertex point = mesh[v-6u];
+        float3 stretch = float3(1.f/p.pose.z,p.pose.z,1.f);
+        float3 local = rotateHull(point.position.xyz*stretch,p.pose.x,p.pose.y);
+        displacement = (local.x*c.right.xyz + local.y*c.up.xyz + local.z*c.toward.xyz)*radius;
+        out.normal = half3(rotateHull(point.normal.xyz/stretch,p.pose.x,p.pose.y));
+        out.uv = point.position.xy;
+    } else if (trail) {
+        // Reconstruct a curved strip over the same ballistic path, with a
+        // narrowing tail. This remains continuous across skipped display frames.
+        float2 q = quad[v%6u];
+        float fraction = (float(v/6u) + q.x*0.5f+0.5f) * 0.125f;
+        float t = p.trail.w * fraction;
+        float3 back = -p.trail.xyz * t + 0.5f * p.curvature.xyz * t*t;
+        float3 tangent = asVector(p.trail.xyz - p.curvature.xyz * t,p.ids.y,c);
+        float3 side = cross(c.toward.xyz,tangent);
+        displacement = asVector(back,p.ids.y,c) + side * rsqrt(max(1.e-7f,dot(side,side))) *
+                       (q.y * radius * (1.f - 0.95f*fraction));
+        out.uv = float2(fraction,q.y);
+    } else {
+        if (hull) {
+            out.shape = Halo;
+            out.additive = 1;
+        }
+        float2 q = quad[v] * (hull ? 1.8f : 1.24f);
+        out.uv = q;
+        float2 offset = rotated(q * float2(1.f/p.pose.z,p.pose.z),p.pose.x);
+        displacement = (offset.x*c.right.xyz + offset.y*c.up.xyz)*radius;
+    }
+    if (p.ids.y == Screen) {
+        // Screen accents have constant size as a fraction of viewport height.
+        // They still respect the head depth and cannot paint over the subject.
+        float verticalScale = length((c.projection*c.up).xy);
+        displacement *= 2.f*center.w/max(verticalScale,0.001f);
+    }
+    out.position = center + c.projection * float4(displacement,0);
+    out.axial = out.position.w;
+    return out;
+}
+
+static float strokeDistance(float2 p, float2 a, float2 b) {
+    float2 v = b - a;
+    return length(p - a - v*saturate(dot(p-a,v)/dot(v,v)));
+}
+static float heartEdge(float2 p) {
+    p.x = abs(p.x);
+    p.y -= 0.02f;
+    // Circular crowns meet a softly rounded descending tangent at each lobe.
+    float lobe = length(p - float2(0.411f,0.302f)) - 0.563f;
+    float tip = strokeDistance(p,float2(0,-0.822f),float2(0.783f,-0.053f)) - 0.073f;
+    if (p.y > 0.302f || p.x - p.y > 0.83f) return min(lobe,tip);
+    return min(lobe, max(-p.y-0.895f, (p.x-p.y-0.924f)*0.7071f));
+}
+static float starEdge(float2 p) {
+    float angle = atan2(p.x,p.y) + 0.2f*M_PI_F;
+    angle = abs(fract(angle * (2.5f/M_PI_F)) - 0.5f) * (0.4f*M_PI_F);
+    float2 q = length(p) * float2(sin(angle),cos(angle));
+    float2 tip = float2(0,0.95f);
+    float2 valley = float2(0.267f,0.367f);
+    float side = dot(q-tip, float2(0.583f,0.267f));
+    return (side < 0.f ? -1.f : 1.f)*strokeDistance(q,tip,valley)-0.036f;
+}
+static float zed(float2 p) {
+    float2 end = float2(0.64f,0.70f);
+    float bars = strokeDistance(p * float2(1.f,sign(p.y)),float2(-end.x,end.y),end);
+    return min(bars,strokeDistance(p,-end,end))-0.104f;
+}
+
+static float inkEdge(uint shape, float2 p, float t, float seconds) {
+    float2 q = abs(p);
+    float r = length(p);
+    switch (shape) {
+        case Heart: case GlassHeart: case JellyHeart:
+        case AnimeHeart: case HeartDust: case BokehHeart: return heartEdge(p);
+        case Sparkle:
+            return sqrt(q.x) + sqrt(q.y*0.84f) - 0.91f;
+        case Star: return starEdge(p);
+        case Glint:
+            return min(length(p*float2(1,12))-1.f,length(p*float2(8,1))-0.76f);
+        case Anger: {
+            // Four separated calligraphic arcs. Their centres flex towards
+            // each other on the first impact, and narrow near each open end.
+            float centre = 0.84f + 0.04f*sin(t*16.f)*exp(-4.f*t);
+            float2 arm = q - centre;
+            float taper = smoothstep(0.f,0.68f,abs(q.x-q.y));
+            float width = mix(0.139f,0.051f,taper);
+            float arc = abs(length(arm)-0.65f) - width;
+            return max(arc, max(q.x,q.y)-0.89f);
+        }
+        case Impact: {
+            float point = q.x - (0.04f + 0.18f*saturate(0.5f+p.y*0.54f));
+            return max(point, q.y-0.88f);
+        }
+        case Pulse: return abs(r - 0.86f) - mix(0.09f,0.014f,t);
+        case Steam: {
+            float curl = sin(7.f*p.y-5.4f*seconds) + 0.41f*cos(13.f*p.y+3.f*seconds);
+            return length(float2(p.x - 0.13f*curl,p.y*0.77f)) - 0.51f;
+        }
+        case Streak: return max(q.y - 1.f, q.x - (0.066f - 0.05f*p.y));
+        case Shard: return q.x*1.97f + abs(p.y-0.19f)*(p.y>0.19f ? 1.35f : 0.9f) - 0.96f;
+        case Exclamation: {
+            float stem = strokeDistance(p, float2(0,-0.23f), float2(0,0.78f)) - 0.145f - p.y*0.086f;
+            return min(stem,length(p+float2(0,0.70f))-0.188f);
+        }
+        case Question: {
+            float2 turn = p - float2(0,0.45f);
+            float curl = max(abs(length(turn)-0.395f)-0.13f,min(-turn.x,-turn.y));
+            float stem = strokeDistance(p,float2(0.156f,0.096f),float2(-0.023f,-0.20f))-0.125f;
+            return min(min(curl,stem),length(p+float2(0.025f,0.68f))-0.146f);
+        }
+        case Sweat: case Tear: {
+            float width = shape == Tear ? 0.72f : 0.56f;
+            float bulb = length((p + float2(0,0.33f))*float2(0.55f/width,1)) - 0.55f;
+            float taper = q.x - max(0.f,0.90f-p.y)*width*0.93f;
+            return min(bulb,max(taper,max(-p.y-0.12f,p.y-0.90f)));
+        }
+        case Ellipsis: {
+            float x = clamp(round(p.x/0.69f),-1.f,1.f);
+            float lift = 0.14f*exp(-abs(t*9.f - 4.5f - x*1.5f)*1.9f);
+            return length(p-float2(0.69f*x,lift))-0.165f;
+        }
+        case Sleepy: return zed(p);
+        case Dust: return r-0.46f;
+        case Blossom: {
+            float theta = atan2(p.x,p.y);
+            return r - 0.63f - 0.20f*cos(theta*5.f) + 0.055f*cos(theta*10.f);
+        }
+        case Ribbon: return q.y-0.68f;
+        default: return 2.f;
+    }
+}
+
+constexpr sampler environment(coord::normalized,address::clamp_to_edge,filter::linear);
+constexpr sampler surfaceDepth(coord::normalized,address::clamp_to_edge,filter::nearest);
+
+/// Bound the reflected and transmitted environment samples to the current
+/// shot. Highlights follow the same moving key and window as the face.
+static half4 heartCoating(Raster in, float2 uv, texture2d<half> light, constant Camera &c) {
+    half3 n = normalize(in.normal);
+    if (n.z <= 0.h) return half4(0);
+    half rough = in.material.x;
+    half transmission = in.material.y;
+    half3 k = half3(dot(c.key.xyz,c.right.xyz),dot(c.key.xyz,c.up.xyz),dot(c.key.xyz,c.toward.xyz));
+    half3 reflection = reflect(half3(0,0,-1),n);
+    half fresnel = 0.04h + 0.96h * powr(saturate(1.h - n.z), 4.h);
+    half spec = powr(saturate(dot(reflection,k)),mix(94.h,9.h,rough));
+    half softbox = powr(saturate(dot(reflection,normalize(half3(-0.76h,0.6h,-0.13h)))),18.h);
+    half3 bounce = light.sample(environment, 0.5f+float2(0.46f,-0.46f)*float2(reflection.xy)).rgb;
+    float2 bend = float2(n.xy) * float2(-0.022f,0.022f) * (1.f+float(fresnel));
+    half3 refracted = light.sample(environment, uv+bend).rgb;
+    half3 pigment = in.tint.rgb * (0.65h + 0.34h*saturate(dot(n,k)) + 0.10h*n.y);
+    half3 window = half3(c.sky.xyz)*0.31h;
+    half3 body = mix(pigment, refracted * (0.68h + in.tint.rgb*0.39h),transmission);
+    body = mix(body,bounce*0.82h + window*0.53h,0.65h*fresnel);
+    body += half3(1.2h,1.12h,1.06h)*(spec*1.6h + softbox*0.95h);
+    body += in.tint.rgb * (0.24h * powr(saturate(-n.y), 3.h) + fresnel*0.31h);
+    if (in.shape == JellyHeart) {
+        half caustic = powr(saturate(-n.y + 0.15h*n.x),6.h);
+        body += half3(0.54h,0.10h,0.088h)*caustic;
+    }
+    half edge = smoothstep(0.h,0.09h+half(in.effects.y)*0.28h,n.z);
+    half opacity = in.tint.a * edge * mix(1.h-transmission*0.48h,1.h,saturate(fresnel+spec));
+    return half4(body*opacity,opacity);
+}
+
+fragment half4 emotionShading(Raster in [[stage_in]], constant Camera &c [[buffer(0)]],
+                              depth2d<float> depth [[texture(0)]], texture2d<half> light [[texture(1)]]) {
+    float2 uv = in.position.xy*c.screen.xy;
+    float near = c.lens.y, far = c.lens.z;
+    float d = depth.sample(surfaceDepth,uv);
+    float z = near*far / max(0.0001f, far - d*(far-near));
+    float visible = smoothstep(-0.0002f,0.012f,z-in.axial);
+    // Preserve visibility of both eyes in all orbit and close-up shots.
+    float4 eye = c.projection * c.head[3];
+    float2 face = (0.5f + float2(0.5f,-0.5f)*eye.xy/eye.w);
+    float2 delta = 2.f*(uv-face)*eye.w;
+    float2 scale = float2(length((c.projection*c.right).xy),length((c.projection*c.up).xy));
+    float2 eyeOffset = delta/scale;
+    float coverage = smoothstep(0.79f,1.13f,length(eyeOffset / float2(0.073f,0.030f)));
+    visible *= in.shape == Tear ? mix(0.44f,1.f,coverage) : coverage;
+    if (in.shape <= JellyHeart && c.controls.z > 0.f) {
+        return heartCoating(in,uv,light,c)*half(visible);
+    }
+    float2 p = in.uv;
+    float r = length(p);
+    if (in.shape == Halo) {
+        half bloom = half(in.effects.w * exp(-r*r*1.35f) * visible);
+        return half4(in.tint.rgb*in.tint.a*bloom,0.h);
+    }
+    float t = in.effects.x;
+    float edge = inkEdge(in.shape,p,t,in.effects.z);
+    float defocus = in.effects.y;
+    float feather = max(0.009f,0.69f*fwidth(edge)) + 0.12f*defocus;
+    if (in.shape == BokehHeart) feather += 0.23f;
+    if (in.shape == Dust) feather += 0.44f;
+    if (in.shape == Steam) feather += 0.28f;
+    float area = 1.f - smoothstep(-feather,feather,edge);
+    half3 pigment = in.tint.rgb * half(1.f + 0.17f*p.y);
+    half3 rim = half3(1.53h,1.33h,1.21h);
+    if (in.shape == Steam) {
+        float2 offset = float2(sin(p.y*14.f - t*8.f),cos(p.x*9.f + t*6.f))*0.009f*c.screen.z;
+        half3 heat = light.sample(environment,uv+offset).rgb;
+        pigment = mix(pigment,heat*1.24h,in.material.y);
+        area *= 0.82f - 0.23f*cos(p.y*11.f);
+    } else if (in.shape == BokehHeart) {
+        area *= 0.53f + 0.47f*smoothstep(-0.42f,-0.01f,edge);
+    } else if (in.shape == Sweat || in.shape == Tear || in.shape <= AnimeHeart) {
+        half sheen = half(exp(-dot((p-float2(-0.32f,0.41f))*float2(8,5),
+                                      (p-float2(-0.32f,0.41f))*float2(8,5))));
+        half edgeLight = half(smoothstep(-0.31f,0.f,edge));
+        pigment += rim*(sheen+edgeLight*0.25h);
+        if (in.shape == Sweat || in.shape == Tear) {
+            pigment += half3(0.34h,0.58h,0.73h)*half(exp(-22.f*abs(r-0.69f))*saturate(-p.y));
+        }
+    } else if (in.shape == Anger || in.shape == Question || in.shape == Exclamation ||
+               in.shape == Sleepy || in.shape == Star) {
+        // Tapered warm-white keyline keeps ink legible over dark and pale hair.
+        half weight = half(smoothstep(-0.019f,0.043f,edge));
+        pigment = mix(pigment,rim,weight*0.86h);
+        area = 1.f - smoothstep(0.056f-feather,0.056f+feather,edge);
+    } else if (in.shape == Shard || in.shape == Blossom) {
+        half facet = half(smoothstep(-0.016f,0.016f,p.x-p.y*0.36f));
+        pigment += half3(0.34h,0.22h,0.18h)*facet;
+    } else if (in.shape == Sparkle || in.shape == Glint) {
+        pigment += rim * half(exp(-10.f*r*r));
+    } else if (in.shape == Ribbon) {
+        area *= 1.f - smoothstep(0.04f,1.f,p.x);
+    }
+    half a = in.tint.a * half(visible);
+    half alpha = a * half(area);
+    half glow = half(in.effects.w * exp(-8.f*abs(edge))) * a;
+    half3 hdr = pigment*alpha + in.tint.rgb*glow;
+    return half4(hdr, in.additive == 0 ? alpha : 0.h);
+}

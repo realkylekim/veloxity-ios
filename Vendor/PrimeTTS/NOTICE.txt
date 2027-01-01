@@ -1,0 +1,12 @@
+PrimeTTS v2.1, Luigi. Apache License 2.0 (included).
+https://huggingface.co/Luigi/PrimeTTS
+Official v21_mbistft_16k/primetts_v21_3voice.onnx
+Revision 33a014a13160cea3508805fa5b60f9b416ccd070
+SHA-256 0cf64ad010a9b92201222533900ece31562a0181e7a8e435e5de83b3d72b4bdf
+
+The optional FP32 model is distributed unchanged. The voices Xinran, Anchen
+and Bowen are AI-generated, trained on synthetic speech. The upstream model
+card credits MB-iSTFT-VITS (Kawamura et al.) and VibeVoice-Large (Microsoft).
+The iOS implementation uses local Taiwan Mandarin analysis and the PrimeTTS
+phone, tone and language ID conventions, without upstream Python dependencies.
+ONNX Runtime and speech lexicon notices are included in Kokoro.

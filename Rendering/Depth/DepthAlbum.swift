@@ -82,7 +82,7 @@ private final class WorkCell: UICollectionViewCell {
 
     func updateSelection(_ selecting: Bool, checked: Bool) {
         mark.isHidden = !selecting
-        mark.image = UIImage(systemName: checked ? "checkmark.circle.fill" : "circle")
+        mark.image = UIImage(icon: checked ? "checkmark.circle.fill" : "circle")
         photo.alpha = checked ? 0.65 : 1
         accessibilityTraits = checked ? [.image, .button, .selected] : [.image, .button]
     }
@@ -99,7 +99,7 @@ private final class WorkCell: UICollectionViewCell {
         request = PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: options) { [weak self] image, _ in
             guard self?.identifier == asset.localIdentifier else { return }
             self?.photo.contentMode = image == nil ? .center : .scaleAspectFill
-            self?.photo.image = image ?? UIImage(systemName: "icloud.slash")
+            self?.photo.image = image ?? UIImage(icon: "icloud.slash")
         }
     }
 }
@@ -123,7 +123,7 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
     private let footer = UIVisualEffectView(effect:glassMaterial())
     private let empty = UIStackView()
     private let emptyTitle = UILabel()
-    private let emptyIcon = UIImageView()
+    private let emptyIcon = InkSketch(.image,side:104)
     private let spinner = UIActivityIndicatorView(style: .large)
     private let select = UIButton(type: .system), more = UIButton(type: .system), back = UIButton(type: .system)
     private let add = UIButton(type: .system), share = UIButton(type: .system), remove = UIButton(type: .system)
@@ -172,20 +172,18 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
         header.text = L10n.string("vault.depth_album.album", table: .vault)
         heading.text = L10n.string("vault.depth_album.all_works", table: .vault)
         for item in [header, heading] {
-            item.font = .systemFont(ofSize: 17, weight: .semibold)
+            item.font = .face(ofSize: 17, weight: .semibold)
             item.accessibilityTraits = .header
         }
         header.textAlignment = .center
-        count.font = .systemFont(ofSize: 13)
+        count.font = .face(ofSize: 13)
         count.textColor = .lightGray
         count.adjustsFontSizeToFitWidth = true
         count.minimumScaleFactor = 0.8
         empty.axis = .vertical
         empty.alignment = .center
         empty.spacing = 10
-        emptyIcon.preferredSymbolConfiguration = .init(pointSize:38,weight:.light)
-        emptyIcon.tintColor = .secondaryLabel
-        emptyTitle.font = .preferredFont(forTextStyle:.title2)
+        emptyTitle.font = TideTheme.serif(24,.regular,.title2)
         emptyTitle.adjustsFontForContentSizeCategory = true
         emptyTitle.numberOfLines = 0
         emptyTitle.textAlignment = .center
@@ -197,7 +195,7 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.textColor = .secondaryLabel
-        hint.font = .preferredFont(forTextStyle: .subheadline)
+        hint.font = .face(forTextStyle: .subheadline)
         hint.adjustsFontForContentSizeCategory = true
         access.heightAnchor.constraint(equalToConstant: 44).isActive = true
         access.widthAnchor.constraint(equalToConstant: 200).isActive = true
@@ -209,8 +207,8 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
         configure(share, "share", L10n.string("vault.depth_album.share", table: .vault), icon: "square.and.arrow.up") { $0.shareSelected() }
         configure(remove, "remove", L10n.string("vault.library.remove", table: .vault), icon: "minus.circle") { $0.confirmRemoval() }
         configure(sort, "sort", L10n.string("vault.depth_album.newest_first", table: .vault))
-        sort.setImage(UIImage(systemName: "arrow.up.arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12)), for: .normal)
-        sort.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+        sort.setImage(UIImage(icon: "arrow.up.arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12)), for: .normal)
+        sort.titleLabel?.font = .face(ofSize: 13, weight: .medium)
         sort.layer.cornerRadius = 16
         sort.showsMenuAsPrimaryAction = true
         more.showsMenuAsPrimaryAction = true
@@ -229,7 +227,7 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
                 if button === sort {
                     config.titleTextAttributesTransformer = .init { incoming in
                         var text = incoming
-                        text.font = .systemFont(ofSize:13,weight:.medium)
+                        text.font = .face(ofSize:13,weight:.medium)
                         return text
                     }
                 }
@@ -249,10 +247,10 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
                            action: ((DepthAlbumController) -> Void)? = nil) {
         button.accessibilityIdentifier = "depth.album." + id
         button.tintColor = .white
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .medium)
+        button.titleLabel?.font = .face(ofSize: 17, weight: .medium)
         if let icon {
             button.accessibilityLabel = title
-            button.setImage(UIImage(systemName: icon), for: .normal)
+            button.setImage(UIImage(icon: icon), for: .normal)
         } else { button.setTitle(title, for: .normal) }
         if let action {
             button.addAction(UIAction { [weak self] _ in if let self { action(self) } }, for: .touchUpInside)
@@ -333,7 +331,6 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
         if !busy { spinner.stopAnimating() }
         empty.isHidden = !assets.isEmpty
         let needsAccess = !ids.isEmpty && !allowed
-        emptyIcon.image = UIImage(systemName:needsAccess ? "photo.badge.exclamationmark" : "photo.on.rectangle.angled")
         emptyTitle.text = needsAccess ? L10n.string("vault.depth_album.photos_access", table: .vault) : L10n.string("vault.depth_album.no_works_yet", table: .vault)
         access.isHidden = ids.isEmpty || status == .authorized || status == .restricted
         access.setTitle(status == .limited ? L10n.string("vault.depth_album.choose_photos", table: .vault) : L10n.string("vault.depth_album.open_settings", table: .vault), for: .normal)
@@ -376,11 +373,11 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
                 self?.gallery.setContentOffset(.zero, animated: false)
             }
         })
-        var actions = [UIAction(title: L10n.string("vault.depth_album.refresh", table: .vault), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in self?.refresh() }]
+        var actions = [UIAction(title: L10n.string("vault.depth_album.refresh", table: .vault), image: UIImage(icon: "arrow.clockwise")) { [weak self] _ in self?.refresh() }]
         if !assets.isEmpty {
             let all = selection.count == assets.count
             actions.append(UIAction(title: all ? L10n.string("vault.depth_album.deselect_all", table: .vault) : L10n.string("vault.depth_album.select_all", table: .vault),
-                                    image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+                                    image: UIImage(icon: "checkmark.circle")) { [weak self] _ in
                 guard let self else { return }
                 selecting = true
                 selection = all ? [] : Set(assets.map(\.localIdentifier))
@@ -388,7 +385,7 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
             })
         }
         if status == .limited || status == .denied {
-            actions.append(UIAction(title: L10n.string("vault.depth_album.manage_photos_access", table: .vault), image: UIImage(systemName: "photo")) { [weak self] _ in self?.manageAccess() })
+            actions.append(UIAction(title: L10n.string("vault.depth_album.manage_photos_access", table: .vault), image: UIImage(icon: "photo")) { [weak self] _ in self?.manageAccess() })
         }
         more.menu = UIMenu(children: actions)
         for path in gallery.indexPathsForVisibleItems where assets.indices.contains(path.item) {
@@ -500,10 +497,7 @@ final class DepthAlbumController: UIViewController, UICollectionViewDataSource, 
     private func export(_ works: ArraySlice<PHAsset>, to folder: URL, urls: [URL]) {
         guard let asset = works.first else {
             busy = false
-            let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceView = share
-            sheet.popoverPresentationController?.sourceRect = share.bounds
-            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
+            let sheet = ReplyShareController(files:urls, cleanupURL:folder)
             present(sheet, animated: true)
             return
         }

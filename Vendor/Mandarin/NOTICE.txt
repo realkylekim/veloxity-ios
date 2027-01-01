@@ -1,0 +1,39 @@
+Taiwanese Mandarin pronunciation resources
+
+McBopomofo
+Copyright (c) 2011-2026 Mengjuei Hsieh et al.
+MIT license, reproduced in LICENSE-McBopomofo.txt
+https://github.com/openvanilla/McBopomofo/tree/77dd797f7b33fcc4ec5e2c0b007f1d200f5d51ba/Source/Data
+
+mcbopomofo.tsv is a derived word-to-pronunciation index. Veloxity's
+Scripts/Mandarin/prepare.py combines BPMFBase and BPMFMappings with phrase
+counts, exclusions and preferred readings. It retains aligned Han tokens,
+moves the neutral tone dot to the start of the syllable, prioritizes
+preferred readings without boosting rare words, and sorts by UTF-8 bytes.
+Each row contains a word, space-delimited Zhuyin and log10 score, separated
+by tabs. These scores guide pronunciation selection.
+
+g2pW
+Yi-Chang Chen, Yu-Chuan Steven, Yen-Cheng Chang and Yi-Ren Yeh
+g2pW: A Conditional Weighted Softmax BERT for Polyphone Disambiguation
+in Mandarin, Interspeech 2022. DOI 10.21437/Interspeech.2022-216
+https://github.com/GitYCC/g2pW
+Apache License 2.0, reproduced in LICENSE-Apache-2.0.txt
+POLYPHONIC_CHARS.txt and MONOPHONIC_CHARS.txt are unmodified g2pW tables.
+https://github.com/erishen/firefly-studio/tree/7ada3b2a3ea624ecd97bcc1841c5d48dd65efb12/g2pW
+
+BERT base Chinese
+Copyright Google. Apache License 2.0, reproduced in LICENSE-Apache-2.0.txt
+https://huggingface.co/google-bert/bert-base-chinese
+vocab.txt is unmodified. The order and whitespace are significant.
+https://github.com/thuhcsi/SpanPSP/blob/d116e0d4d9d855c7da6e617ef39f8fc96a9cb599/bert-base-chinese/vocab.txt
+
+g2pw_int8.onnx, when packaged, is the per-channel dynamic INT8 quantization
+of the g2pW BERT frontend distributed by Luigi in PrimeTTS. No PrimeTTS
+speech synthesis model, training audio or voice weights are used here.
+Apache License 2.0, reproduced in LICENSE-Apache-2.0.txt
+https://huggingface.co/Luigi/PrimeTTS/tree/7c47a46121d7006b2fc3cf7c49349fe5a86a9c5d/g2pw_int8
+
+The exact SHA-256 hashes of the graph, g2pW tables and BERT vocabulary
+correspond to the same bundle documented here.
+https://github.com/muchuanhung/make-demo-video/blob/fe968c252e359c189782cd44646a5ea30138c5de/skills/make-demo-video/scripts/local-tts/assets.mjs

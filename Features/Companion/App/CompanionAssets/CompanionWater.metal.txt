@@ -1,0 +1,232 @@
+// The far shore, atmosphere and water use one scene-linear radiance function.
+// The water plane is sampled by the portrait's projected rays, in metres.
+struct WaterProfile {
+    float horizon, amplitude, wavelength, speed;
+    float2 wind;
+    float roughness, reflectance;
+    float3 deep;
+    float2 disc;
+    float3 radiance;
+};
+
+// Same water, other hour: the light moves, changes colour, and the surface
+// settles after dark. Waves keep their phase, so the crossfade never swims.
+static WaterProfile waterProfile(int i);
+static WaterProfile waterProfile(int i,float night) {
+    WaterProfile w=waterProfile(i);
+    constexpr float3 deepDay[]={float3(.018,.074,.092),float3(.034,.024,.077),float3(.052,.092,.152)};
+    constexpr float3 deepDark[]={float3(.0035,.012,.043),float3(.009,.0068,.039),float3(.003,.013,.051)};
+    constexpr float3 lightDay[]={float3(.41,.32,.19),float3(2.36,1.02,.36),float3(1.75,1.30,.94)};
+    constexpr float3 lightDark[]={float3(.50,.71,1.04),float3(1.15,.255,.150),float3(.54,.77,1.19)};
+    constexpr float2 discDay[]={float2(.204,.48),float2(.196,.445),float2(.176,.487)};
+    constexpr float2 discDark[]={float2(.158,.232),float2(.196,.549),float2(-.183,.366)};
+    w.deep=mix(deepDay[i],deepDark[i],night);
+    w.radiance=mix(lightDay[i],lightDark[i],night);
+    w.disc=mix(discDay[i],discDark[i],night);
+    if (i==0) w.roughness=mix(w.roughness,.071,night);
+    return w;
+}
+
+static WaterProfile waterProfile(int i) {
+    if(i==0) return {.635,.009,2.73,.52,float2(.84,.54),.086,.023,
+                     float3(.018,.074,.092),float2(.204,.48),float3(.41,.32,.19)};
+    if(i==1) return {.558,.043,3.24,.88,float2(.38,.925),.126,.028,
+                     float3(.034,.024,.077),float2(.196,.445),float3(2.36,1.02,.36)};
+    return {.602,.017,3.83,.64,float2(-.68,.733),.078,.022,
+                     float3(.003,.013,.051),float2(-.183,.366),float3(.54,.77,1.19)};
+}
+
+// Use the same fixed skyline for the camera and reflected rays. Only mist
+// moves across the foothills. The lake already has its own mountain layers.
+static float3 distantRidges(float3 sky,float2 p,float pan,int scene,float blur,float haze,float night) {
+    float height=waterProfile(scene).horizon-p.y;
+    if(height>.092+blur || height< -blur) return sky;
+    float3 rock=scene==1 ? mix(float3(.205,.081,.169),float3(.018,.011,.052),night) :
+                           mix(float3(.125,.165,.255),float3(.004,.009,.031),night);
+    float u=p.x+.011*pan+.37*float(scene-1);
+    float edge=.003+blur*.74;
+    float farHeight=.049+.017*cos(14.*u+2.84)+.009*sin(38.*u+.91)
+                   +.005*grainField(float2(54.*u,3.2)).z;
+    u+=.018*pan;
+    float nearHeight=.024+.011*cos(19.*u+1.97)+.006*sin(47.*u-.65)
+                    +.004*grainField(float2(76.*u,8.1)).z;
+    float farMask=smoothstep(-1.5*edge,1.5*edge,farHeight-height);
+    float nearMask=smoothstep(-edge,edge,nearHeight-height);
+    float clearing=smoothstep(.0,.046,height+.008*haze);
+    float opacity=farMask*(.055+.18*clearing)+nearMask*(.105+.21*clearing);
+    return mix(sky,rock,opacity);
+}
+
+static float3 shoreRadiance(float2 p,float t,float pan,int i,float blur,float night) {
+    float x=p.x, y=p.y;
+    float edge=.007+blur;
+    float sky=smoothstep(.03,.58,y+.12*x);
+    float haze=grainField(p*float2(3.,12.)+float2(.017*t,3.6)).z;
+    float3 color;
+    if(i==0) {
+        color=mix(mix(float3(.038,.121,.154),float3(.59,.63,.49),sky),
+                  mix(float3(.0065,.013,.055),float3(.052,.092,.205),sky),night);
+        // Moonlight pools in the pass where the morning sun came through.
+        float2 halo=p-float2(.158,.232);
+        color+=night*float3(.070,.112,.215)*exp2(-34.*dot(halo,halo))*(.86+.3*haze);
+        color=mix(color,float3(.64,.76,.98),night*(1.-smoothstep(.021-blur,.021+blur,length(halo))));
+        color+=mix(float3(.20,.139,.062),float3(.014,.027,.060),night)*smoothstep(-.02,.35,x+.25*y+.04*haze);
+        for(int j=0;j<3;j++) {
+            float k=float(j);
+            float u=x+pan*.058*k;
+            float crest=.36+.103*k+.054*grainField(float2(u*5.+k,7.*k)).z
+                        +.021*sin(21.*u+4.*k)+.009*sin(57.*u+9.*k);
+            float layer=smoothstep(crest-edge,crest+edge,y);
+            float3 rock=mix(mix(float3(.095,.216,.214),float3(.008,.038,.057),k*.5),mix(float3(.026,.047,.112),float3(.0035,.0085,.027),k*.5),night);
+            float fog=smoothstep(0.,.136,y-crest+.051*haze);
+            color=mix(color,rock+mix(float3(.148,.179,.15),float3(.030,.053,.108),night)*fog*(1.-.4*k),layer);
+        }
+    } else if(i==1) {
+        float cloud=grainField(float2(3.8*x+.012*t,32.*y+.57*haze)).z;
+        color=mix(mix(float3(.075,.042,.173),float3(.60,.185,.208),sky),
+                  mix(float3(.0085,.0085,.050),float3(.155,.052,.128),sky),night);
+        // First stars over the last ember on the waterline.
+        float2 speck=p*39.;
+        float spark=hash21(floor(speck));
+        color+=night*float3(.40,.44,.70)*smoothstep(.91,1.,spark)*(1.-smoothstep(.10,.34,y))
+              *(1.-smoothstep(.05,.13+16.*blur,length(fract(speck)-.5)));
+        color+=night*float3(.48,.125,.060)*exp2(-310.*(y-.548)*(y-.548))*smoothstep(-.34,.22,x);
+        color+=mix(float3(.44,.216,.095),float3(.110,.034,.060),night)*band(y-.086*x,.409,.587,.118);
+        color*=1.-.26*smoothstep(.01,.83,cloud)*sky;
+    } else {
+        color=mix(mix(float3(.175,.235,.395),float3(.72,.565,.515),sky),
+                  mix(float3(.004,.007,.038),float3(.040,.064,.152),sky),night);
+        // Nacreous cloud holds the same folds by day, in pearl and rose.
+        for(int j=0;j<2;j++) {
+            float k=float(j);
+            float u=x+.075*pan*k+.036*sin(.081*t+k*3.);
+            float fold=.326+.117*k+.086*sin(7.8*u+.064*t+1.4*k)+.028*sin(19.*u-.083*t);
+            float d=fold-y;
+            float veil=smoothstep(-.035-edge,.027+edge,d)*exp2(-10.*max(0.,d));
+            float threads=grainField(float2(54.*u+3.1*y, k+.033*t)).z;
+            float3 silk=mix(float3(.017,.288,.220),float3(.165,.051,.322),saturate(k*.68+1.7*d));
+            float3 pearl=mix(float3(.135,.215,.195),float3(.265,.125,.185),saturate(k*.68+1.7*d));
+            color+=mix(pearl*.62,silk,night)*veil*(.80+.18*threads+.12*haze);
+        }
+        color*=1.-mix(.30,.82,night)*smoothstep(.573-edge,.599+edge,y+.038*haze+.109*abs(x));
+    }
+    return i==0 ? color : distantRidges(color,p,pan,i,blur,haze,night);
+}
+
+// Inverse horizontal displacement then analytic dP/dx and dP/dz. Attenuate
+// frequencies beyond the projected footprint before accumulating the slope.
+static float3 waterNormal(float2 q,float2 footprint,float t,WaterProfile w,int detail) {
+    float3 tx=float3(1,0,0), tz=float3(0,0,1);
+    float2 wind=w.wind;
+    float gust=sin(.29*t+.21*q.x+.039*q.y)*.12;
+    wind+=float2(-wind.y,wind.x)*gust;
+    float2 offset=0.;
+    int count=detail==0?3:detail==1?5:detail==2?7:9;
+    constexpr float scales[]={1.,.687,.503,.343,.243,.163,.113,.071,.046};
+    constexpr float angles[]={.02,-.76,.91,-1.25,.46,1.44,-.37,.74,-1.61};
+    for(int j=0;j<count;j++){
+        float k=6.2831853/(w.wavelength*scales[j]);
+        float2 d=wind*cos(angles[j])+float2(-wind.y,wind.x)*sin(angles[j]);
+        float pixelPhase=k*dot(abs(d),footprint);
+        float weight=1.-smoothstep(.95,3.05,pixelPhase);
+        if(weight<=0.) continue;
+        float a=w.amplitude*scales[j]*weight/(1.+.34*float(j));
+        float phase=k*dot(d,q-offset)-sqrt(9.81*k)*t*w.speed+float(j)*2.39996;
+        float steep=.58*k*a;
+        phase-=steep*cos(phase);
+        float sn=sin(phase),cs=cos(phase);
+        offset+=.58*a*cs*d;
+        float3 slope=float3(-steep*sn*d.x,k*a*cs,-steep*sn*d.y);
+        tx+=slope*d.x;
+        tz+=slope*d.y;
+    }
+    return normalize(cross(tz,tx));
+}
+
+static float3 companionLandscape(float2 uv, constant Frame &f, int scene) {
+    float night=f.daylight.x;
+    WaterProfile w=waterProfile(scene,night);
+    float t=f.eyeTime.w, pan=clamp(f.keyPosition.w,-.8,.8);
+    float2 p=float2((uv.x-.5)*f.world.w*(f.headUp.w<0.?-1.:1.)+.064*pan,uv.y);
+    float focal=clamp(length(float3(f.viewProjection[0].y,f.viewProjection[1].y,f.viewProjection[2].y))*.5,1.48,2.24);
+    float pixel=max(1./max(96.,f.bounceColor.w),.00042);
+    float defocus=saturate(f.surfaceOptions.x*.39);
+    float blur=.006*defocus+pixel;
+    float h=p.y-w.horizon;
+    float3 color=0.;
+    float3 illuminant=w.radiance*mix(float3(1.),f.windowColor.xyz/max(.1,f.windowColor.y),.12);
+    if(h<blur*2.) {
+        color=shoreRadiance(p,t,pan,scene,blur,night);
+        if(scene>0) {
+            float radius=scene==1?mix(.031,.0215,night):mix(.015,.019,night);
+            float distanceToLight=length(p-w.disc);
+            float disk=1.-smoothstep(radius-blur,radius+blur,distanceToLight);
+            color+=illuminant*(.86*disk+.28*exp2(-20.*distanceToLight));
+        }
+    }
+    if(h> -blur*2.) {
+        float elevation=clamp(f.eyeTime.y,.85,1.94);
+        float v=max(h,.007);
+        float2 plane=float2(p.x,focal)*elevation/v;
+        float2 footprint=(abs(plane)+float2(elevation,0.))*(pixel/v)*(1.+.58*defocus);
+        int detail=clamp(int(f.effects.w),0,3);
+        float3 n=waterNormal(plane,footprint,t,w,detail);
+        float3 ray=normalize(float3(p.x,-v,focal));
+        float3 r=reflect(ray,n);
+        float2 skyUV=float2(r.x,-abs(r.y))*focal/max(.4,r.z)+float2(0.,w.horizon);
+        float rough=w.roughness+blur*1.1;
+        float3 env=shoreRadiance(skyUV,t,pan,scene,blur+.17*rough,night);
+        float cosine=saturate(dot(-ray,n));
+        float fresnel=w.reflectance+(1.-w.reflectance)*powr(1.-cosine,5.);
+        float3 water=mix(w.deep,env,fresnel*(.57-.78*rough));
+        float3 L=normalize(float3(w.disc.x,w.horizon-w.disc.y,focal));
+        float3 H=normalize(L-ray);
+        float alpha=rough*rough+.009+.018*defocus+.013*saturate(footprint.y);
+        float a2=alpha*alpha;
+        float nh=saturate(dot(n,H));
+        float denom=1.-nh*nh+a2*nh*nh;
+        float distribution=a2*a2/(denom*denom);
+        float facing=smoothstep(-.02,.065,dot(n,L));
+        float glint=distribution*facing*(.4+.6*fresnel);
+        float halo=exp2(-dot(r-L,r-L)/(rough*rough+.003));
+        water+=illuminant*(glint*1.24+halo*.065)*(1.-smoothstep(.22,1.4,footprint.y)*.34);
+        float mist=exp2(-67.*v);
+        water=mix(water,env*.64+f.bounceColor.rgb*.36,mist*.51);
+        color=mix(color,water,smoothstep(-blur*2.,blur*2.,h));
+    }
+    return color*(.57+.43*smoothstep(0.,.23,p.y))*(1.-.72*smoothstep(.64,1.,p.y));
+}
+
+// Project the visible upright silhouette onto the horizontal plane. Solve
+// clip-space y for height on a vertical plane through the feet, then reproject
+// its mirror point, including perspective foreshortening under camera pitch.
+// Outside a full-body composition the floor is offscreen, so no reflection.
+static float3 reflectedPortrait(texture2d<half> hdr,float2 uv,float3 env,constant Frame &f) {
+    float4 foot=f.viewProjection[3], up=f.viewProjection[1];
+    float ndc=1.-2.*(uv.y+f.rasterOffset.y);
+    float den=up.y-ndc*up.w;
+    if(den<.01 || foot.w<=0.) return env;
+    float height=(foot.y-ndc*foot.w)/den;
+    if(height<=0. || height>1.85) return env;
+    float4 above=foot+height*up, below=foot-height*up;
+    float2 source=float2(.5+.5*((2.*(uv.x+f.rasterOffset.x)-1.)*below.w+2.*height*up.x)/above.w,
+                         .5-.5*above.y/above.w);
+    float t=f.eyeTime.w;
+    float coverage=0.;
+    float distortion=0.;
+    float rough=0.;
+    for(int i=0;i<3;i++) if(f.landscapes[i]>0.) {
+        WaterProfile w=waterProfile(i);
+        float amount=f.landscapes[i]*smoothstep(w.horizon,w.horizon+.022,uv.y);
+        coverage+=amount;
+        distortion+=amount*w.amplitude*sin(t*w.speed*4.1+dot(w.wind,uv)*237./w.wavelength);
+        rough+=amount*w.roughness;
+    }
+    source+=float2(distortion,distortion*.46)*min(1.,height*2.);
+    if(any(source<=0.) || any(source>=1.) || coverage<=0.) return env;
+    float2 dx=float2(rough*.085*(.24+height),.0014);
+    half4 reflected=hdr.sample(linearTap,source)*.5h;
+    reflected+=.25h*(hdr.sample(linearTap,source+dx)+hdr.sample(linearTap,source-dx));
+    float weight=coverage*.39*exp2(-height*(1.7+8.*rough));
+    return env*(1.-float(reflected.a)*weight)+float3(reflected.rgb)*weight*.70;
+}

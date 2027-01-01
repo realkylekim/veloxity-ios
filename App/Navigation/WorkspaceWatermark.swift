@@ -14,7 +14,7 @@ final class WorkspaceWatermark:UIView {
         if let tile { UIColor(patternImage:tile).setFill(); UIRectFillUsingBlendMode(bounds,.normal) }
         if !line.isEmpty,let c = UIGraphicsGetCurrentContext() {
             c.saveGState(); c.translateBy(x:bounds.midX,y:bounds.midY); c.rotate(by:-0.32)
-            let attrs:[NSAttributedString.Key:Any] = [.font:UIFont.systemFont(ofSize:14),.foregroundColor:TideTheme.ink.color.withAlphaComponent(0.16)]
+            let attrs:[NSAttributedString.Key:Any] = [.font:UIFont.face(ofSize:14),.foregroundColor:TideTheme.ink.color.withAlphaComponent(0.16)]
             for y in stride(from:-bounds.height,to:bounds.height,by:72) { (line as NSString).draw(at:CGPoint(x:-bounds.width/2,y:y),withAttributes:attrs) }; c.restoreGState()
         }
     }

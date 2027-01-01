@@ -66,7 +66,7 @@ final class DepthRenderer {
     }
 
     private static func estimate(_ image: CGImage, _ gpu: MTLDevice) throws -> MTLTexture {
-        guard let url = Bundle.main.url(forResource: "DepthAnythingV2SmallF16P6", withExtension: "mlmodelc") else {
+        guard let url = ModelFiles.shared.url("DepthAnythingV2SmallF16P6.mlmodelc") else {
             throw Failure.model
         }
         let config = MLModelConfiguration()

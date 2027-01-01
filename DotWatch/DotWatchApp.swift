@@ -9,7 +9,7 @@ struct DotWatchApp:App {
     @Environment(\.scenePhase) private var phase
     var body:some Scene {
         WindowGroup {
-            Inbox()
+            TaskBoard()
                 .id(link.generation)
                 .environmentObject(link)
                 .onChange(of:phase,initial:true) { _,new in
@@ -22,7 +22,7 @@ struct DotWatchApp:App {
 }
 
 
-private func reason(_ code:String) -> String {
+func reason(_ code:String) -> String {
     switch code {
     case "speech": return L10n.string("settings.dot_watch_app.open_voice_on_iphone_and", table: .settings)
     case "silent": return L10n.string("settings.dot_watch_app.no_words_recognized_try_again", table: .settings)
@@ -52,7 +52,7 @@ private func status(_ code:String) -> String {
     }
 }
 
-private final class PairedPhone:NSObject, ObservableObject, WCSessionDelegate {
+final class PairedPhone:NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var inbox:WristReply?
     @Published private(set) var error:String?
     @Published private(set) var busy = false
@@ -108,14 +108,39 @@ private final class PairedPhone:NSObject, ObservableObject, WCSessionDelegate {
         previews.removeAllObjects()
         MessageMarkdown.clearCache()
         inbox = nil
+        tasks = nil
+        deskError = nil
         error = nil
         today = nil
         healthStatus = nil
     }
 
+    var dotsVisible = false
+    @Published private(set) var tasks:[WristTask]?
+    @Published private(set) var held = false
+    @Published private(set) var deskError:String?
+
+    @MainActor func refreshDesk() async {
+        let token = generation
+        let reply = await request(.desk)
+        guard token == generation, !Task.isCancelled else { return }
+        take(reply)
+    }
+    @MainActor func take(_ reply:WristReply) {
+        deskError = reply.error
+        guard let list = reply.tasks else { return }
+        // Something finished while the board was open.
+        if let tasks, list.contains(where:{ new in new.state == "done" && tasks.contains { $0.id == new.id && $0.isOpen } }) {
+            WKInterfaceDevice.current().play(.success)
+        }
+        tasks = list
+        held = reply.held == true
+    }
+
     @MainActor func refresh() {
         if healthVisible { refreshHealth() }
-        guard !busy else { return }
+        Task { await refreshDesk() }
+        guard dotsVisible, !busy else { return }
         busy = true
         let token = generation
         Task {
@@ -123,7 +148,8 @@ private final class PairedPhone:NSObject, ObservableObject, WCSessionDelegate {
             guard token == generation else { return }
             busy = false
             if let issue = result.error, ["denied", "login"].contains(issue) {
-                clear()
+                images.removeAllObjects()
+                previews.removeAllObjects()
             }
             error = result.error
             if result.error == nil { inbox = result }
@@ -212,7 +238,7 @@ private final class PairedPhone:NSObject, ObservableObject, WCSessionDelegate {
     }
 }
 
-private struct WatchHealthToday: View {
+struct WatchHealthToday: View {
     @EnvironmentObject private var phone: PairedPhone
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.isLuminanceReduced) private var dim
@@ -228,7 +254,7 @@ private struct WatchHealthToday: View {
                             .stroke(AngularGradient(colors:[.blue,.cyan,.mint],center:.center), style:.init(lineWidth:7,lineCap:.round))
                             .rotationEffect(.degrees(-90))
                         VStack(spacing:0) {
-                            Image(systemName:"drop.fill").foregroundStyle(.cyan.gradient).font(.caption)
+                            Image(icon:"drop.fill").foregroundStyle(.cyan.gradient).font(.caption)
                             Text(day.waterMilliliters.formatted()).font(.system(.title2,design:.rounded,weight:.bold))
                                 .monospacedDigit().contentTransition(.numericText())
                             Text("/ \(day.waterGoalMilliliters) ml").font(.caption2).foregroundStyle(.secondary)
@@ -242,23 +268,23 @@ private struct WatchHealthToday: View {
                     Button(action:phone.logWater) {
                         HStack {
                             if phone.logging { ProgressView() }
-                            else { Label(L10n.string("settings.dot_watch_app.log_250_ml", table: .settings),systemImage:"plus").font(.headline) }
+                            else { Label(L10n.string("settings.dot_watch_app.log_250_ml", table: .settings),icon:"plus").font(.headline) }
                         }.frame(maxWidth:.infinity,minHeight:40)
                     }.buttonStyle(WristAction()).disabled(phone.logging)
                     VStack(alignment:.leading,spacing:9) {
-                        Label("\(day.calories.formatted()) kcal",systemImage:"flame.fill")
+                        Label("\(day.calories.formatted()) kcal",icon:"flame.fill")
                             .foregroundStyle(.orange)
                         if day.calorieGoal > 0 {
                             ProgressView(value:min(Double(day.calories)/Double(day.calorieGoal),1)).tint(.orange)
                                 .accessibilityLabel(L10n.string("accessibility.dot_watch_app.energy_goal", table: .accessibility))
                         }
-                        Label("\(day.nextMealTitle) · \(day.nextMealClock)",systemImage:"fork.knife")
+                        Label("\(day.nextMealTitle) · \(day.nextMealClock)",icon:"fork.knife")
                             .foregroundStyle(.secondary)
                     }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading)
                 } else if phone.healthStatus == nil { ProgressView() }
                 if let status = phone.healthStatus {
                     Text(status).font(.footnote).foregroundStyle(.secondary)
-                    Button(action:phone.activate) { Label(L10n.string("settings.dot_watch_app.refresh", table: .settings), systemImage:"arrow.clockwise") }
+                    Button(action:phone.activate) { Label(L10n.string("settings.dot_watch_app.refresh", table: .settings), icon:"arrow.clockwise") }
                 }
             }
         }
@@ -297,13 +323,12 @@ private enum Pulse {
     }
 }
 
-private struct Inbox:View {
+struct Inbox:View {
     @EnvironmentObject var phone:PairedPhone
     @State private var selection:String?
     @State private var options = false
 
     var body:some View {
-        NavigationStack {
             ZStack {
                 if let inbox = phone.inbox, !inbox.dots.isEmpty {
                     CrownWheel(dots:inbox.dots, messages:inbox.messages, selection:$selection)
@@ -312,21 +337,21 @@ private struct Inbox:View {
                 } else {
                     ScrollView {
                         VStack(spacing:10) {
-                            Image(systemName:phone.error == nil ? "person.2":"iphone.slash")
+                            Image(icon:phone.error == nil ? "person.2":"iphone.slash")
                                 .font(.title2).foregroundStyle(.secondary)
                             Text(phone.error.map(reason) ?? L10n.string("settings.dot_watch_app.create_a_dot_in_dot", table: .settings))
                                 .font(.footnote).multilineTextAlignment(.center)
                             Button { phone.activate() } label: {
-                                Label(L10n.string("settings.dot_watch_app.retry", table: .settings),systemImage:"arrow.clockwise")
+                                Label(L10n.string("settings.dot_watch_app.retry", table: .settings),icon:"arrow.clockwise")
                             }
                         }.padding(12)
                     }
                 }
             }
             .toolbar {
-                ToolbarItem(placement:.topBarLeading) {
+                ToolbarItem(placement:.topBarTrailing) {
                     Button { options = true } label: {
-                        Image(systemName:"ellipsis").accessibilityLabel(L10n.string("accessibility.dot_watch_app.options", table: .accessibility))
+                        Image(icon:"ellipsis").accessibilityLabel(L10n.string("accessibility.dot_watch_app.options", table: .accessibility))
                     }
                 }
             }
@@ -334,23 +359,22 @@ private struct Inbox:View {
                 NavigationStack {
                     ScrollView {
                         VStack(spacing:10) {
-                            NavigationLink { WatchHealthToday() } label: {
-                                Label(L10n.string("settings.dot_watch_app.health", table: .settings),systemImage:"heart.fill").foregroundStyle(.pink)
-                            }
                             if phone.inbox?.messages.contains(where:{ $0.dot == "local" }) == true {
                                 NavigationLink { Mailbox(id:"local") } label: {
-                                    Label(L10n.string("settings.dot_watch_app.dot_replies", table: .settings),systemImage:"bubble.left.and.text.bubble.right")
+                                    Label(L10n.string("settings.dot_watch_app.dot_replies", table: .settings),icon:"bubble.left.and.text.bubble.right")
                                 }
                             }
                             Button { phone.refresh(); options = false } label:{
-                                Label(L10n.string("settings.dot_watch_app.refresh", table: .settings),systemImage:"arrow.clockwise")
+                                Label(L10n.string("settings.dot_watch_app.refresh", table: .settings),icon:"arrow.clockwise")
                             }.disabled(phone.busy)
                         }
                     }.navigationTitle("Dots").containerBackground(.black,for:.navigation)
                 }
             }
             .navigationDestination(item:$selection) { Mailbox(id:$0) }
-        }
+            .navigationTitle("Dots")
+            .onAppear { phone.dotsVisible = true; phone.refresh() }
+            .onDisappear { phone.dotsVisible = false }
     }
 }
 
@@ -583,7 +607,7 @@ private struct Mailbox:View {
                     if dot.enabled {
                         Button { dictating = true } label:{
                             HStack(spacing:7) {
-                                Image(systemName:"waveform").symbolRenderingMode(.hierarchical)
+                                Image(icon:"waveform").symbolRenderingMode(.hierarchical)
                                 Text(L10n.string("settings.dot_watch_app.dictate", table: .settings)).font(.headline)
                             }.frame(maxWidth:.infinity,minHeight:42).contentShape(Capsule())
                         }
@@ -593,7 +617,7 @@ private struct Mailbox:View {
                 if let message = latest, traceID == message.id, let discovery = trace.last(where:{$0.text != nil})?.text {
                     Button { selected = message } label: {
                         VStack(alignment:.leading,spacing:5) {
-                            Label(L10n.string("settings.dot_watch_app.discovery", table: .settings),systemImage:"sparkle.magnifyingglass")
+                            Label(L10n.string("settings.dot_watch_app.discovery", table: .settings),icon:"sparkle.magnifyingglass")
                                 .font(.caption2.bold()).foregroundStyle(.cyan)
                             Text(MessageMarkdown.render(discovery)).font(.footnote).lineLimit(3)
                         }
@@ -630,7 +654,7 @@ private struct Mailbox:View {
                 } else if let error = phone.error { Text(reason(error)).font(.caption) }
                 else { Text(L10n.string("settings.dot_watch_app.no_messages", table: .settings)).font(.footnote).foregroundStyle(.secondary) }
                 Button { phone.refresh() } label:{
-                    Label(L10n.string("settings.dot_watch_app.refresh", table: .settings),systemImage:"arrow.clockwise").font(.footnote)
+                    Label(L10n.string("settings.dot_watch_app.refresh", table: .settings),icon:"arrow.clockwise").font(.footnote)
                 }.disabled(phone.busy)
             }
             .frame(maxWidth:.infinity,alignment:.leading)
@@ -660,7 +684,7 @@ private struct Mailbox:View {
     }
 }
 
-private struct WristAction: ButtonStyle {
+struct WristAction: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) var reduced
     func makeBody(configuration: Configuration) -> some View {
         Group {
@@ -747,18 +771,18 @@ private struct Reply:View {
                 if let action = current?.control {
                     Button { Task { await control(action) } } label: {
                         Label(action == "pause" ? L10n.string("settings.dot_watch_app.pause", table: .settings) : L10n.string("settings.dot_watch_app.resume", table: .settings),
-                              systemImage:action == "pause" ? "pause.fill":"play.fill")
+                              icon:action == "pause" ? "pause.fill":"play.fill")
                             .frame(maxWidth:.infinity,minHeight:40)
                     }.buttonStyle(WristAction()).disabled(controlPending || traceError != nil)
                 }
                 if !events.isEmpty {
                     Button { withAnimation(reduced ? nil : .smooth(duration:0.23)) { expanded.toggle() } } label:{
                         HStack(spacing:6) {
-                            Image(systemName:"point.3.connected.trianglepath.dotted")
+                            Image(icon:"point.3.connected.trianglepath.dotted")
                             Text(L10n.string("settings.dot_watch_app.timeline", table: .settings))
                             Spacer(minLength:0)
                             if let count = run.steps, count > 0 { Text(stepLabel(count)).font(.caption2).foregroundStyle(.secondary) }
-                            Image(systemName:"chevron.down").imageScale(.small).rotationEffect(.degrees(expanded ? 180 : 0))
+                            Image(icon:"chevron.down").imageScale(.small).rotationEffect(.degrees(expanded ? 180 : 0))
                         }.font(.footnote.weight(.medium)).frame(minHeight:36)
                          .foregroundStyle(Pulse.tint(run.status)).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("dot.timeline")
@@ -783,12 +807,12 @@ private struct Reply:View {
                 if busy || (full.isEmpty && next != nil && problem == nil && traceError == nil && canRead) { ProgressView() }
                 else if next != nil && canRead {
                     Button { Task { await more() } } label: {
-                        Label(L10n.string("settings.dot_watch_app.read_more", table: .settings),systemImage:problem == nil ? "chevron.down":"arrow.clockwise")
+                        Label(L10n.string("settings.dot_watch_app.read_more", table: .settings),icon:problem == nil ? "chevron.down":"arrow.clockwise")
                     }
                 }
                 if let traceError {
                     Button { restart = UUID() } label: {
-                        Label(traceError,systemImage:"arrow.clockwise").font(.caption)
+                        Label(traceError,icon:"arrow.clockwise").font(.caption)
                     }
                 }
             }.frame(maxWidth:.infinity,alignment:.leading)
@@ -836,7 +860,7 @@ private struct Confirm:View {
                     }
                 } label:{
                     if sending { ProgressView() }
-                    else { Label(L10n.string("settings.dot_watch_app.send", table: .settings),systemImage:"arrow.up.circle.fill") }
+                    else { Label(L10n.string("settings.dot_watch_app.send", table: .settings),icon:"arrow.up.circle.fill") }
                 }.disabled(sending || input.text.utf16.count > 3000)
                 if input.text.utf16.count > 3000 { Text(L10n.string("settings.dot_watch_app.limit_3_000_characters", table: .settings)) }
             }
@@ -912,7 +936,7 @@ private struct Dictate:View {
             else if let problem {
                 ScrollView {
                     Text(problem).font(.footnote)
-                    Button { attempt = UUID() } label: { Label(L10n.string("settings.dot_watch_app.retry", table: .settings),systemImage:"arrow.clockwise") }
+                    Button { attempt = UUID() } label: { Label(L10n.string("settings.dot_watch_app.retry", table: .settings),icon:"arrow.clockwise") }
                 }.contentMargins(.horizontal,12,for:.scrollContent)
             } else if listening {
                 VStack(spacing:8) {

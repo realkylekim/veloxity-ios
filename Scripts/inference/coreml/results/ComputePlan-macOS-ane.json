@@ -1,0 +1,328 @@
+{
+  "crossDeviceInputEdges": {},
+  "model": "2749e4c0ae61ad9a22d46842ebe728724866208966dfc9336029ca04e09e4b8c",
+  "operations": [
+    {
+      "costEstimates": 0,
+      "count": 1774,
+      "operation": "const",
+      "preferred": "?",
+      "relativeCostSum": 0,
+      "supported": []
+    },
+    {
+      "costEstimates": 61,
+      "count": 61,
+      "operation": "ios16.reduce_mean",
+      "preferred": "CPU",
+      "relativeCostSum": 4.642263447943551e-05,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 211,
+      "count": 211,
+      "operation": "ios18.add",
+      "preferred": "CPU",
+      "relativeCostSum": 0.0005527448353643632,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "ios18.add",
+      "preferred": "CPU",
+      "relativeCostSum": 9.556280758706866e-09,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 5,
+      "count": 5,
+      "operation": "ios18.cast",
+      "preferred": "CPU",
+      "relativeCostSum": 0.00019367770783256227,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 63,
+      "count": 63,
+      "operation": "ios18.concat",
+      "preferred": "CPU",
+      "relativeCostSum": 0.00016014091005074287,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 2,
+      "count": 2,
+      "operation": "ios18.concat",
+      "preferred": "CPU",
+      "relativeCostSum": 5.5575537064286964e-08,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 2,
+      "count": 2,
+      "operation": "ios18.expand_dims",
+      "preferred": "CPU",
+      "relativeCostSum": 1.5758967276856165e-08,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 2,
+      "count": 2,
+      "operation": "ios18.gather",
+      "preferred": "CPU",
+      "relativeCostSum": 4.862859493125109e-08,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "ios18.gather",
+      "preferred": "CPU",
+      "relativeCostSum": 0.09833937061410225,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "ios18.greater_equal",
+      "preferred": "CPU",
+      "relativeCostSum": 5.9096127288210614e-09,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 211,
+      "count": 211,
+      "operation": "ios18.linear",
+      "preferred": "CPU",
+      "relativeCostSum": 0.15166696437231064,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "ios18.matmul",
+      "preferred": "CPU",
+      "relativeCostSum": 6.122358787058622e-05,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 362,
+      "count": 362,
+      "operation": "ios18.mul",
+      "preferred": "CPU",
+      "relativeCostSum": 0.0019470819941051548,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 61,
+      "count": 61,
+      "operation": "ios18.pow",
+      "preferred": "CPU",
+      "relativeCostSum": 9.236462045692706e-05,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "ios18.read_state",
+      "preferred": "CPU",
+      "relativeCostSum": 0.12393356153472539,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "ios18.read_state",
+      "preferred": "CPU",
+      "relativeCostSum": 0.12393356153472539,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 180,
+      "count": 180,
+      "operation": "ios18.reshape",
+      "preferred": "CPU",
+      "relativeCostSum": 0.00021361280143778537,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 61,
+      "count": 61,
+      "operation": "ios18.rsqrt",
+      "preferred": "CPU",
+      "relativeCostSum": 3.2043233462940844e-07,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 30,
+      "count": 30,
+      "operation": "ios18.silu",
+      "preferred": "CPU",
+      "relativeCostSum": 0.0001210288686862553,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 63,
+      "count": 63,
+      "operation": "ios18.slice_by_index",
+      "preferred": "CPU",
+      "relativeCostSum": 0.1253288939852239,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "ios18.slice_update",
+      "preferred": "CPU",
+      "relativeCostSum": 0.24788461552312802,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 30,
+      "count": 30,
+      "operation": "ios18.softmax",
+      "preferred": "CPU",
+      "relativeCostSum": 7.879483638428086e-07,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "ios18.sub",
+      "preferred": "CPU",
+      "relativeCostSum": 9.556280758706866e-09,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 120,
+      "count": 120,
+      "operation": "ios18.transpose",
+      "preferred": "CPU",
+      "relativeCostSum": 0.0015439959742815717,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "ios18.write_state",
+      "preferred": "CPU",
+      "relativeCostSum": 0.12393356153472539,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "select",
+      "preferred": "CPU",
+      "relativeCostSum": 8.536107274963755e-09,
+      "supported": [
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 2,
+      "count": 2,
+      "operation": "shape",
+      "preferred": "CPU",
+      "relativeCostSum": 1.9698709096070205e-08,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 60,
+      "count": 60,
+      "operation": "split",
+      "preferred": "CPU",
+      "relativeCostSum": 4.585859477565143e-05,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    },
+    {
+      "costEstimates": 1,
+      "count": 1,
+      "operation": "tile",
+      "preferred": "CPU",
+      "relativeCostSum": 1.5758967276856165e-08,
+      "supported": [
+        "ANE",
+        "CPU"
+      ]
+    }
+  ],
+  "os": "Version 27.3 (Build 26C60)",
+  "requestedUnits": 3,
+  "requested": "cpuAndNeuralEngine",
+  "observed_placement": null
+}

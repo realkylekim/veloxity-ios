@@ -12,7 +12,7 @@ for style in $styles; do
   tintFlags=()
   [[ $style == Tinted* ]] && tintFlags=(--tint-color 0.25 --tint-strength 0.75)
   for size in 224 60 32; do
-    "$tool" Chat/TideMark.icon --export-image --output-file "$tmp/$style-$size.png" \
+    "$tool" Resources/Assets/TideMark.icon --export-image --output-file "$tmp/$style-$size.png" \
         --platform iOS --rendition "$style" --width "$size" --height "$size" --scale 1 "${tintFlags[@]}" >/dev/null
   done
 done

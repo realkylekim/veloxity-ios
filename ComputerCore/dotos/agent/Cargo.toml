@@ -1,0 +1,20 @@
+[package]
+name = "dot-agent"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Works inside Dot OS and answers the app through structured calls"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+x11rb = { version = "0.14", default-features = false, features = ["randr"] }
+rustbus = "0.19"
+nix = { version = "0.26", default-features = false, features = ["socket"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

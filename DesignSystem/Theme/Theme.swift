@@ -20,19 +20,24 @@ enum TideTheme {
         }
     }
 
-    static let paper = Pigment("FFFFFF", "000000")
+    static let paper = Pigment("FFFFFF", "181818")
     static let ink = Pigment("17181A", "F7F7F8")
     static let reply = Pigment("585B62", "B6B8BE")
     static let secondary = Pigment("63666B", "ADAFB6")
+    /// Warmer than the interface text, for the one line on an empty chat.
+    static let greeting = Pigment("5F5C54", "BDB9AE")
+    static let ghost = Pigment("2A2A28", "F1F0EC")
     static let tertiary = Pigment("B3AEA5", "5F5B55")
     struct AccentTrait: UITraitDefinition {
-        static let defaultValue = "2E98FF"
+        static let defaultValue = AccentChoice.terracotta.rawValue
         static let affectsColorAppearance = true
     }
     struct Accent {
         let color = UIColor { traits in
             let hex = traits[AccentTrait.self]
             let raw = (AccentChoice(rawValue:hex)?.pigment ?? Pigment(hex)).color.resolvedColor(with:traits)
+            // The house colour is one exact value in both appearances.
+            if hex == AccentChoice.terracotta.rawValue { return raw }
             // Keep the selected hue, increasing contrast against the canvas.
             let dark = traits.userInterfaceStyle == .dark
             if hex == "FFFFFF" { return dark ? .white : .black }
@@ -56,7 +61,8 @@ enum TideTheme {
     private static func messageColor(ink:Bool) -> UIColor {
         UIColor { traits in
             let pair:(Pigment,Pigment)
-            switch AccentChoice(rawValue:traits[AccentTrait.self]) ?? .azure {
+            switch AccentChoice(rawValue:traits[AccentTrait.self]) ?? .terracotta {
+            case .terracotta: pair = (Pigment("FAEEE9","3A221A"),Pigment("93421F","F3BBA6"))
             case .white: pair = (Pigment("EBECEF","252528"),Pigment("17181A","F7F7F8"))
             case .slate: pair = (Pigment("EBEFF5","1C2836"),Pigment("40546C","C0D1E6"))
             case .cobalt: pair = (Pigment("EAF0FF","12254C"),Pigment("204CB4","ADC8FF"))
@@ -72,15 +78,18 @@ enum TideTheme {
         }
     }
     static let controlAccent = Accent()
-    static let onAccent = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
+    static let onAccent = UIColor { traits in
+        traits[AccentTrait.self] == AccentChoice.terracotta.rawValue || traits.userInterfaceStyle != .dark ? .white : .black
+    }
     enum AccentChoice:String,CaseIterable {
         // The stored identifiers predate the paired light and dark palette.
-        case white = "FFFFFF", slate = "526378", cobalt = "3386F5", azure = "2E98FF", iris = "9268EB"
+        case terracotta = "C6623F", white = "FFFFFF", slate = "526378", cobalt = "3386F5", azure = "2E98FF", iris = "9268EB"
         case berry = "DF568C", poppy = "F36B60", saffron = "ED9B31"
         case jade = "29B582", lagoon = "006E82"
 
         var name:String {
             switch self {
+            case .terracotta: L10n.string("Terracotta", table: .common)
             case .white: L10n.string("White", table: .common)
             case .slate: L10n.string("Slate", table: .common)
             case .cobalt: L10n.string("Cobalt", table: .common)
@@ -96,6 +105,7 @@ enum TideTheme {
 
         var pigment:Pigment {
             switch self {
+            case .terracotta: Pigment(rawValue)
             case .white: Pigment("FFFFFF")
             case .slate: Pigment("526378","B4C4D7")
             case .cobalt: Pigment("245BE4","85AEFF")
@@ -121,7 +131,7 @@ enum TideTheme {
         }
     }
     static var accentChoice:AccentChoice {
-        AccentChoice(rawValue:UserDefaults.standard.string(forKey:"theme.accent") ?? "") ?? .azure
+        AccentChoice(rawValue:UserDefaults.standard.string(forKey:"theme.accent") ?? "") ?? .terracotta
     }
     static var accentHex:String { accentChoice.rawValue }
     @MainActor static func setAccent(_ choice:AccentChoice) {
@@ -131,6 +141,9 @@ enum TideTheme {
             (scene.delegate as? SceneDelegate)?.window?.traitOverrides[AccentTrait.self] = hex
         }
     }
+    /// The navigation column sits one quiet step away from the canvas.
+    static let column = Pigment("F7F7F7", "101010")
+    static let columnLine = Pigment("E6E6E4", "2B2B2B")
     static let glyph = Pigment("575B62", "B0B4BD")
     static let line = Pigment("E4E6EB", "303136")
     static let button = Pigment("FFFFFF", "27282B")
@@ -142,13 +155,14 @@ enum TideTheme {
     static let margin: CGFloat = 22, promptGap: CGFloat = 22, row: CGFloat = 18
     static let circle: CGFloat = 66, inset: CGFloat = 5, capsuleGap: CGFloat = 22
     static let hit: CGFloat = 44, bar: CGFloat = 48
-    static let tabWidth: CGFloat = 216, orbDiameter: CGFloat = 156, composerHeight: CGFloat = 72
+    static let orbDiameter: CGFloat = 156, composerHeight: CGFloat = 72
     static let messageRadius: CGFloat = 22
-    static let sendCapsule = CGSize(width:40,height:32)
-    static let inputHeight: CGFloat = 44
-    static let compactComposerRadius: CGFloat = 22, expandedComposerRadius: CGFloat = 24
+    static let sendCapsule = CGSize(width:36,height:36)
+    static let composerDisc = CGSize(width:36,height:36)
+    static let disc = UIColor { ink.color.resolvedColor(with:$0).withAlphaComponent($0.userInterfaceStyle == .dark ? 0.088 : 0.055) }
+    static let inputHeight: CGFloat = 56
+    static let compactComposerRadius: CGFloat = 28, expandedComposerRadius: CGFloat = 28
     static let controlTransition: TimeInterval = 0.25, reducedTransition: TimeInterval = 0.14
-    static let lensSettle:TimeInterval = 0.38
     static let menuExpand:TimeInterval = 0.40
     static let menuDamping:CGFloat = 0.88
     static let effortRailHeight:CGFloat = 66
@@ -161,6 +175,11 @@ enum TideTheme {
     }
     static let shell = UIColor { UIColor.white.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.08 : 0.42) }
     static let stroke = UIColor { UIColor.white.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.16 : 0.70) }
+
+    /// Newsreader for display text and headings. Large settings stay light.
+    static func serif(_ size:CGFloat,_ weight:UIFont.Weight,_ style:UIFont.TextStyle) -> UIFont {
+        UIFontMetrics(forTextStyle:style).scaledFont(for:Typeface.heading.font(size,size >= 26 ? .regular : .medium))
+    }
 
     enum TypeRole {
         case title, prompt, user, reply, list, aside, caption, meta
@@ -183,7 +202,7 @@ enum TideTheme {
             case .list: weight = .medium
             default: weight = .regular
             }
-            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            let base = self == .title ? Typeface.heading.font(size,.medium) : self == .reply ? ReplyType.font(size) : UIFont.face(ofSize: size, weight: weight)
             if self == .meta || self == .caption {
                 return UIFontMetrics(forTextStyle: .caption1).scaledFont(for: base)
             }

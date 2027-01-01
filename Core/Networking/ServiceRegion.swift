@@ -260,7 +260,7 @@ private final class AccessNotice: UIViewController {
             return
         }
         let symbol = state == .unverified ? "wifi.exclamationmark" : state == .denied ? "lock.shield" : "globe.asia.australia"
-        let image = UIImageView(image:UIImage(systemName:symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:62,weight:.light)))
+        let image = UIImageView(image:UIImage(icon:symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:62,weight:.light)))
         image.tintColor = .secondaryLabel
         let title = UILabel()
         title.font = .preferredFont(forTextStyle:.title2)
@@ -282,7 +282,7 @@ private final class AccessNotice: UIViewController {
         title.accessibilityTraits.insert(.header)
         var config = UIButton.Configuration.tideGlass()
         config.title = L10n.string("errors.service_region.check_again", table: .errors)
-        config.image = UIImage(systemName:"arrow.clockwise")
+        config.image = UIImage(icon:"arrow.clockwise")
         config.baseForegroundColor = .label
         config.imagePadding = 8
         config.contentInsets = .init(top:14,leading:20,bottom:14,trailing:20)

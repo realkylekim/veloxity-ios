@@ -1,0 +1,7 @@
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License
+
+NVIDIA Audio2Face-3D-v2.3.1-Claire
+https://huggingface.co/nvidia/Audio2Face-3D-v2.3.1-Claire/tree/a46eafb067adfdd7cc8f5c7941586b309004561c
+https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+
+Xythera adaptation: fixed batch, neutral implicit conditioning, mixed-precision weights and frontal skin projection to 24 facial controls.

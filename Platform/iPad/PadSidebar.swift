@@ -1,49 +1,50 @@
 import UIKit
 
 /// Keep one editor and one copy of its draft through every window-size transition.
-final class PadWorkspace: UISplitViewController, UISplitViewControllerDelegate {
-    let sidebar = PadSidebar()
+final class PadWorkspace:SlidingColumns {
+    let sidebar:PadSidebar
     private let home = HomeController()
-    func showHealth() {
-        if isCollapsed { show(.secondary) }
-        home.openHealth()
-    }
+    private var closedByUser = false
+    var isCollapsed:Bool { !available }
+    func follow(_ link:DeskLink) { home.follow(link) }
+    func meet(_ person:MeshPersonID) { home.meet(person) }
 
     init() {
-        super.init(style:.doubleColumn)
-        delegate = self
-        preferredDisplayMode = .oneBesideSecondary
-        displayModeButtonVisibility = .never
-        sidebar.perform = { [weak self] action in
-            guard let self else { return }
-            if isCollapsed { show(.secondary) }
-            home.receive(action)
-        }
-        setViewController(sidebar,for:.primary)
-        setViewController(home,for:.secondary)
+        let sidebar = PadSidebar()
+        self.sidebar = sidebar
+        super.init(column:sidebar)
+        sidebar.perform = { [weak self] action in self?.home.receive(action) }
+        changed = { [weak self] open in self?.home.layoutColumns(expanded:open) }
     }
     required init?(coder:NSCoder) { fatalError() }
-
-    func splitViewController(_ svc:UISplitViewController, topColumnForCollapsingToProposedTopColumn proposed:Column) -> Column {
-        .secondary
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        adopt(home)
     }
-    func splitViewController(_ svc:UISplitViewController, displayModeForExpandingToProposedDisplayMode proposed:DisplayMode) -> DisplayMode {
-        .oneBesideSecondary
+    func toggle() {
+        closedByUser = isOpen
+        set(open:!isOpen,available:true,animated:true)
     }
-    func splitViewController(_ svc:UISplitViewController, willChangeTo mode:DisplayMode) {
-        home.layoutColumns(expanded:mode == .oneBesideSecondary)
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let room = traitCollection.horizontalSizeClass == .regular && view.bounds.width >= 640
+        guard room != available else { return }
+        set(open:!closedByUser,available:room)
+        home.columnAvailable = room
     }
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        home.layoutColumns(expanded:!isCollapsed && displayMode == .oneBesideSecondary)
+    // The first layout can run before there is a window to measure.
+    override func viewIsAppearing(_ animated:Bool) {
+        super.viewIsAppearing(animated)
+        view.setNeedsLayout()
     }
 }
 
 /// Both columns send the same actions and mirror the current detail.
 final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectionViewDelegate {
-    enum Action:Hashable { case dot, tools, compose, show(WorkspaceDestination) }
+    enum Action:Hashable { case dot, tools, compose, incognito, health, search, hide, show(WorkspaceDestination) }
     var perform:((Action)->Void)?
-    var threads:[ThreadLink] = [] { didSet { reload() } }
+    // The page sends the same list again and again. Only a change redraws it.
+    var threads:[ThreadLink] = [] { didSet { if threads != oldValue { reload() } } }
     var selection:Action? {
         didSet {
             guard selection != oldValue else { return }
@@ -57,13 +58,14 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
         switch page {
         case "Dot": selection = .dot
         case "Tools": selection = .tools
+        case "Projects": selection = .show(.projects)
         default: selection = .compose
         }
     }
     func highlight(_ destination:WorkspaceDestination) {
         switch destination {
         case .history, .rail: selection = .show(.history)
-        case .studio, .files, .agents, .plugins: selection = .tools
+        case .studio, .agents, .plugins: selection = .tools
         case .settingsPanel: selection = .show(.settings)
         case .workspace, .newChat, .starter, .draft: selection = .compose
         default: selection = .show(destination)
@@ -72,25 +74,55 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
 
     private let list = UICollectionView(frame:.zero,collectionViewLayout:
         UICollectionViewCompositionalLayout { index,environment in
-            var configuration = UICollectionLayoutListConfiguration(appearance:.sidebar)
-            configuration.backgroundColor = .clear
-            if index == 1 { configuration.headerMode = .supplementary }
-            return NSCollectionLayoutSection.list(using:configuration,layoutEnvironment:environment)
+            // Known heights. An estimated row corrects itself as it scrolls
+            // into view, and every correction pushes the list back.
+            let traits = environment.traitCollection
+            let line = UIFont.face(forTextStyle:.body,compatibleWith:traits).lineHeight
+            let large = traits.preferredContentSizeCategory.isAccessibilityCategory
+            let height:NSCollectionLayoutDimension = large ? .estimated(ceil(line) + 26) : .absolute(max(48,ceil(line) + 26))
+            let size = NSCollectionLayoutSize(widthDimension:.fractionalWidth(1),heightDimension:height)
+            let section = NSCollectionLayoutSection(group:.vertical(layoutSize:size,subitems:[NSCollectionLayoutItem(layoutSize:size)]))
+            if index == 1 {
+                let title = ceil(UIFontMetrics(forTextStyle:.caption1).scaledValue(for:19,compatibleWith:traits)) + 28
+                let header = NSCollectionLayoutBoundarySupplementaryItem(
+                    layoutSize:.init(widthDimension:.fractionalWidth(1),heightDimension:.absolute(title)),
+                    elementKind:UICollectionView.elementKindSectionHeader,alignment:.top)
+                section.supplementaryContentInsetsReference = .none
+                section.boundarySupplementaryItems = [header]
+            }
+            section.contentInsets = .init(top:0,leading:PadSidebar.gutter,bottom:0,trailing:PadSidebar.gutter)
+            return section
         })
-    private let search = UISearchTextField()
-    private var keyboardLimit:NSLayoutConstraint!
+    /// The selected row reaches this far. Every word and symbol starts on `margin`.
+    private static let gutter:CGFloat = 14
+    fileprivate static let margin:CGFloat = 28
+    /// The account name behind the round profile button, when there is one.
+    var owner:String? { didSet { if owner != oldValue { updateProfile() } } }
+    private lazy var profile = GlyphButton("person","Settings") { [weak self] in self?.pick(.show(.settings)) }
+    private let heading = UIStackView()
     private var topInset:NSLayoutConstraint!
     private var bottomInset:NSLayoutConstraint!
     private var matches:[ThreadLink] = []
     private let links:[(String,String,Action)]
+    /// A fold keeps both panes, so only a free split offers to hide this one.
+    var canHide = true { didSet { hideButton.isHidden = !canHide } }
+    /// The rule separates side-by-side columns. Stacked panes have the hinge.
+    var isBeside = true { didSet { rule.isHidden = !isBeside } }
+    private let rule = UIView()
+    private lazy var hideButton = GlyphButton("sidebar.leading","Hide sidebar") { [weak self] in
+        TouchFeedback.shared.play(.retract)
+        self?.perform?(.hide)
+    }
 
     init(hasNativeTabs:Bool = false) {
         var destinations:[(String,String,Action)] = [
+            ("Projects","folder",.show(.projects)),
+            ("Files","doc",.show(.files)),
             ("Scheduled","clock",.show(.scheduled)),
-            ("Projects","folder",.show(.projects))
+            ("StarMesh","starmesh",.show(.starmesh))
         ]
         if !hasNativeTabs {
-            destinations.insert(("Dot","",.dot),at:0)
+            destinations.insert(("Dot","",.dot),at:2)
             destinations.append(("Tools","circle.grid.2x2",.tools))
         }
         links = destinations
@@ -105,90 +137,99 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
     }
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Carry the system sidebar surface behind its header and controls.
-        // Only the container uses this color; selection belongs to the list.
-        view.backgroundColor = TideTheme.Pigment("F4F6F9","181D21").color
+        view.backgroundColor = TideTheme.column.color
         list.backgroundColor = .clear
+        list.contentInsetAdjustmentBehavior = .never
+        list.alwaysBounceVertical = true
         list.contentInset = UIEdgeInsets(top:6,left:0,bottom:6,right:0)
         let title = label("Veloxity",.list)
-        title.font = UIFontMetrics(forTextStyle:.title2).scaledFont(for:.systemFont(ofSize:22,weight:.bold))
+        title.font = TideTheme.serif(25,.medium,.title2)
         title.accessibilityTraits.insert(.header)
         title.numberOfLines = 1
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.65
         title.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
         let find = GlyphButton("magnifyingglass","Search conversations") { [weak self] in
-            guard let self else { return }
-            search.isHidden.toggle()
-            if search.isHidden { search.resignFirstResponder(); search.text = ""; reload() }
-            else { reload(); view.layoutIfNeeded(); search.becomeFirstResponder() }
+            TouchFeedback.shared.play(.expand)
+            self?.perform?(.search)
         }
-        let heading = UIStackView(arrangedSubviews:[title,find])
+        [title,find,hideButton].forEach(heading.addArrangedSubview)
+        heading.insetsLayoutMarginsFromSafeArea = false
+        heading.spacing = 10
         heading.alignment = .center
         heading.isLayoutMarginsRelativeArrangement = true
-        heading.directionalLayoutMargins = .init(top:0,leading:14,bottom:0,trailing:6)
-        styleSearch(search)
-        let searchHeight = search.heightAnchor.constraint(greaterThanOrEqualToConstant:TideTheme.hit)
-        searchHeight.priority = UILayoutPriority(999)
-        searchHeight.isActive = true
-        search.placeholder = L10n.string("Search conversations", table: .common)
-        search.isHidden = true
-        search.addTarget(self,action:#selector(reload),for:.editingChanged)
-        search.addTarget(self,action:#selector(updateKeyboardLimit),for:[.editingDidBegin,.editingDidEnd])
+        heading.directionalLayoutMargins = .init(top:0,leading:Self.margin,bottom:0,trailing:20)
         // A touch selection must not also move hardware keyboard focus to
         // the row. Focus paints the split view's accent over the selection.
         list.allowsFocus = false
         list.keyboardDismissMode = .interactive
         list.dataSource = self
         list.delegate = self
-        list.register(UICollectionViewListCell.self,forCellWithReuseIdentifier:"link")
-        list.register(ConversationDivider.self,forSupplementaryViewOfKind:UICollectionView.elementKindSectionHeader,
-                      withReuseIdentifier:"conversation-divider")
-        var style = UIButton.Configuration.tideGlass(primary:true)
-        style.title = L10n.string("Chat", table: .common)
-        style.image = UIImage(systemName:"square.and.pencil")
-        style.imagePadding = 8
-        style.baseBackgroundColor = TideTheme.controlAccent.color
-        style.baseForegroundColor = TideTheme.onAccent
-        let new = PressFeedbackButton(type:.custom)
-        new.configuration = style
+        list.register(UICollectionViewCell.self,forCellWithReuseIdentifier:"link")
+        list.register(SectionTitle.self,forSupplementaryViewOfKind:UICollectionView.elementKindSectionHeader,
+                      withReuseIdentifier:"section-title")
+        let new = GlyphButton("square.and.pencil","New conversation",primary:true) { [weak self] in self?.pick(.compose) }
         new.accessibilityIdentifier = "sidebar-new"
-        new.addAction(UIAction { [weak self] _ in self?.pick(.compose) },for:.touchUpInside)
-        let profile = GlyphButton("person.crop.circle","Settings") { [weak self] in self?.pick(.show(.settings)) }
-        let actions = UIStackView(arrangedSubviews:[new,UIView(),profile])
+        updateProfile()
+        let actions = UIStackView(arrangedSubviews:[profile,UIView(),new])
+        actions.insetsLayoutMarginsFromSafeArea = false
         actions.isLayoutMarginsRelativeArrangement = true
-        actions.directionalLayoutMargins = .init(top:4,leading:10,bottom:8,trailing:8)
-        let stack = UIStackView(arrangedSubviews:[heading,search,list,actions])
-        stack.axis = .vertical
-        stack.spacing = 6
-        view.install(stack)
+        actions.directionalLayoutMargins = .init(top:4,leading:22,bottom:8,trailing:20)
+        view.install(list)
+        view.install(heading)
+        view.install(actions)
         list.tideEdges(top:[heading],bottom:[actions])
-        let safe = view.safeAreaLayoutGuide
-        let margins = view.layoutMarginsGuide
-        topInset = stack.topAnchor.constraint(equalTo:safe.topAnchor)
-        bottomInset = stack.bottomAnchor.constraint(equalTo:safe.bottomAnchor)
-        bottomInset.priority = UILayoutPriority(748)
-        keyboardLimit = stack.bottomAnchor.constraint(lessThanOrEqualTo:view.keyboardLayoutGuide.topAnchor,constant:-8)
-        keyboardLimit.priority = .defaultHigh
+        rule.backgroundColor = TideTheme.columnLine.color
+        rule.isUserInteractionEnabled = false
+        view.install(rule)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo:margins.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo:margins.trailingAnchor),
+            rule.trailingAnchor.constraint(equalTo:view.trailingAnchor),
+            rule.topAnchor.constraint(equalTo:view.topAnchor),
+            rule.bottomAnchor.constraint(equalTo:view.bottomAnchor),
+            rule.widthAnchor.constraint(equalToConstant:1 / max(1,traitCollection.displayScale))
+        ])
+        let safe = view.safeAreaLayoutGuide
+        topInset = heading.topAnchor.constraint(equalTo:safe.topAnchor)
+        bottomInset = actions.bottomAnchor.constraint(equalTo:safe.bottomAnchor)
+        bottomInset.priority = UILayoutPriority(748)
+        NSLayoutConstraint.activate([
+            heading.leadingAnchor.constraint(equalTo:safe.leadingAnchor),
+            heading.trailingAnchor.constraint(equalTo:safe.trailingAnchor),
+            actions.leadingAnchor.constraint(equalTo:safe.leadingAnchor),
+            actions.trailingAnchor.constraint(equalTo:safe.trailingAnchor),
+            list.leadingAnchor.constraint(equalTo:safe.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo:safe.trailingAnchor),
+            list.topAnchor.constraint(equalTo:view.topAnchor),
+            list.bottomAnchor.constraint(equalTo:actions.topAnchor,constant:-10),
             topInset,bottomInset,
-            list.heightAnchor.constraint(greaterThanOrEqualToConstant:TideTheme.hit),
-            new.heightAnchor.constraint(greaterThanOrEqualToConstant:44)
+            list.bottomAnchor.constraint(greaterThanOrEqualTo:heading.bottomAnchor,constant:10 + TideTheme.hit)
         ])
         NotificationCenter.default.addObserver(self,selector:#selector(reload),name:.botProfileDidChange,object:nil)
     }
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        let spacing = WorkspaceSpacing(width:view.safeAreaLayoutGuide.layoutFrame.width,adaptive:true)
-        topInset.constant = alignedInset() ?? spacing.top
-        bottomInset.constant = -spacing.bottom
+        let spacing = WorkspaceSpacing(width:view.safeAreaLayoutGuide.layoutFrame.width,adaptive:true,window:view.window?.bounds.width)
+        let top = alignedInset() ?? spacing.top
+        if abs(topInset.constant - top) > 0.5 { topInset.constant = top }
+        let offset = DuoActionRail.footerOffset(in:self)
+        // The action stack has its own eight-point lower margin.
+        bottomInset.constant = offset.map { $0 + 8 } ?? -spacing.bottom
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Keep the first row below the controls while scrolling under the soft edge.
+        let header = heading.frame.maxY - list.frame.minY + 10
+        let inset = header + 6
+        guard abs(list.contentInset.top - inset) > 0.5 else { return }
+        let atTop = list.contentOffset.y <= -list.adjustedContentInset.top + 0.5
+        list.contentInset.top = inset
+        list.verticalScrollIndicatorInsets.top = header
+        if atTop && !list.isDragging { list.contentOffset.y = -list.adjustedContentInset.top }
     }
     private weak var referenceControl:UIView?
     func alignHeader(to control:UIView) {
         referenceControl = control
-        if isViewLoaded, let inset = alignedInset() { topInset.constant = inset }
+        if isViewLoaded, let inset = alignedInset(), abs(topInset.constant - inset) > 0.5 { topInset.constant = inset }
     }
     private func alignedInset() -> CGFloat? {
         guard let referenceControl, let window = view.window, referenceControl.window === window else { return nil }
@@ -199,15 +240,18 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
         guard inset >= 0, inset < view.bounds.height / 2 else { return nil }
         return inset
     }
-    @objc private func updateKeyboardLimit() {
-        // A zero-height or stale keyboard guide in another pane must never
-        // collapse the navigation list during an opening transition.
-        keyboardLimit.isActive = search.isFirstResponder
+    private func updateProfile() {
+        let words = (owner ?? "").split(separator:" ")
+        let initials = (words.prefix(1) + words.dropFirst().suffix(1)).compactMap(\.first).map(String.init).joined().uppercased()
+        guard var configuration = profile.configuration else { return }
+        configuration.image = initials.isEmpty ? UIImage(icon:"person",withConfiguration:UIImage.SymbolConfiguration(pointSize:18,weight:.regular)) : nil
+        configuration.contentInsets = .zero
+        configuration.attributedTitle = initials.isEmpty ? nil : AttributedString(initials,attributes:AttributeContainer([.font:UIFont.face(ofSize:15,weight:.semibold)]))
+        profile.configuration = configuration
     }
     @objc private func reload() {
-        let query = search.text ?? ""
-        matches = search.isHidden ? Array(threads.prefix(6)) : threads.filter { query.isEmpty || $0.matches(query) }
-        if search.isHidden, case .show(.thread(let id)) = selection,
+        matches = Array(threads.prefix(12))
+        if case .show(.thread(let id)) = selection,
            !matches.contains(where:{ $0.id == id }), let current = threads.first(where:{ $0.id == id }) {
             matches.append(current)
         }
@@ -219,10 +263,12 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
         guard isViewLoaded else { return }
         var index:IndexPath?
         if let selection {
-            if search.isHidden, let row = links.firstIndex(where:{ $0.2 == selection }) {
+            if let row = links.firstIndex(where:{ $0.2 == selection }) {
                 index = IndexPath(row:row,section:0)
             } else if case .show(.thread(let id)) = selection, let row = matches.firstIndex(where:{ $0.id == id }) {
                 index = IndexPath(row:row,section:1)
+            } else if selection == .show(.history) {
+                index = IndexPath(row:matches.count,section:1)
             }
         }
         if index != list.indexPathsForSelectedItems?.first {
@@ -230,39 +276,60 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
         }
     }
     private func pick(_ action:Action) {
-        if !search.isHidden {
-            search.resignFirstResponder()
-            search.isHidden = true
-            search.text = ""
-            reload()
-        }
         TouchFeedback.shared.play(.tab)
         perform?(action)
     }
-    func numberOfSections(in collectionView:UICollectionView) -> Int { matches.isEmpty ? 1 : 2 }
+    func numberOfSections(in collectionView:UICollectionView) -> Int { 2 }
     func collectionView(_ collectionView:UICollectionView,numberOfItemsInSection section:Int) -> Int {
-        section == 0 ? (search.isHidden ? links.count : 0) : matches.count
+        section == 0 ? links.count : matches.count + 1
     }
     func collectionView(_ collectionView:UICollectionView,viewForSupplementaryElementOfKind kind:String,at indexPath:IndexPath) -> UICollectionReusableView {
-        collectionView.dequeueReusableSupplementaryView(ofKind:kind,withReuseIdentifier:"conversation-divider",for:indexPath)
+        let view = collectionView.dequeueReusableSupplementaryView(ofKind:kind,withReuseIdentifier:"section-title",for:indexPath)
+        (view as? SectionTitle)?.text = L10n.string("Recents",table:.common)
+        return view
     }
     func collectionView(_ collectionView:UICollectionView,cellForItemAt index:IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier:"link",for:index)
         var row = UIListContentConfiguration.cell()
-        row.imageProperties.tintColorTransformer = .monochromeTint
-        row.imageProperties.preferredSymbolConfiguration = .init(pointSize:18,weight:.regular)
+        let ink = TideTheme.ink.color
+        row.textProperties.color = ink
+        row.textProperties.font = .face(forTextStyle:.body)
+        row.imageProperties.tintColor = ink
+        row.imageProperties.preferredSymbolConfiguration = .init(pointSize:19,weight:.light)
         row.imageProperties.reservedLayoutSize = CGSize(width:24,height:24)
-        row.directionalLayoutMargins = .init(top:12,leading:12,bottom:12,trailing:12)
-        row.textProperties.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 2
+        row.imageToTextPadding = 14
+        // One leading margin for the wordmark, section title and every row.
+        row.axesPreservingSuperviewLayoutMargins = []
+        row.directionalLayoutMargins = .init(top:13,leading:Self.margin - Self.gutter,bottom:13,trailing:12)
+        row.textProperties.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
         if index.section == 0 {
             let (title,symbol,action) = links[index.row]
             row.text = L10n.string(title, table: .common)
             row.image = action == .dot ? DotMark.image : glyph(symbol)
-        } else {
+        } else if index.row < matches.count {
             row.text = matches[index.row].title
             if matches[index.row].pinned { row.image = glyph("pin") }
+        } else {
+            // The chevron belongs to the words, not to the far edge.
+            let title = L10n.string("All conversations",table:.common)
+            let font = UIFont.face(forTextStyle:.body)
+            let muted = TideTheme.reply.color
+            let line = NSMutableAttributedString(string:title + "  ",attributes:[.font:font,.foregroundColor:muted])
+            let mark = UIImage(icon:"chevron.forward",withConfiguration:UIImage.SymbolConfiguration(font:.face(forTextStyle:.caption1),scale:.default).applying(UIImage.SymbolConfiguration(weight:.semibold)))
+            if let mark { line.append(NSAttributedString(attachment:NSTextAttachment(image:mark.withTintColor(muted)))) }
+            row.attributedText = line
+            cell.accessibilityLabel = title
         }
         cell.contentConfiguration = row
+        if index.section == 0 || index.row < matches.count { cell.accessibilityLabel = nil }
+        cell.backgroundConfiguration = .clear()
+        cell.configurationUpdateHandler = { cell,state in
+            var bed = UIBackgroundConfiguration.clear()
+            bed.cornerRadius = 13
+            bed.backgroundInsets = .init(top:1,leading:0,bottom:1,trailing:0)
+            bed.backgroundColor = state.isSelected || state.isHighlighted ? ink.withAlphaComponent(0.09) : .clear
+            cell.backgroundConfiguration = bed
+        }
         return cell
     }
     func collectionView(_ collectionView:UICollectionView,didSelectItemAt index:IndexPath) {
@@ -271,22 +338,22 @@ final class PadSidebar:UIViewController, UICollectionViewDataSource, UICollectio
     }
     private func action(at index:IndexPath) -> Action {
         if index.section == 0 { return links[index.row].2 }
-        return .show(.thread(matches[index.row].id))
+        return index.row < matches.count ? .show(.thread(matches[index.row].id)) : .show(.history)
     }
 }
 
-private final class ConversationDivider:UICollectionReusableView {
+private final class SectionTitle:UICollectionReusableView {
+    private let title = label("",.caption,color:TideTheme.secondary)
+    var text = "" { didSet { title.text = text } }
     override init(frame:CGRect) {
         super.init(frame:frame)
-        let rule = UIView()
-        rule.backgroundColor = .separator
-        install(rule)
+        title.accessibilityTraits.insert(.header)
+        install(title)
         NSLayoutConstraint.activate([
-            rule.leadingAnchor.constraint(equalTo:leadingAnchor,constant:12),
-            rule.trailingAnchor.constraint(equalTo:trailingAnchor,constant:-12),
-            rule.heightAnchor.constraint(equalToConstant:1 / max(1,traitCollection.displayScale)),
-            rule.topAnchor.constraint(equalTo:topAnchor,constant:16),
-            rule.bottomAnchor.constraint(equalTo:bottomAnchor,constant:-16)
+            title.leadingAnchor.constraint(equalTo:leadingAnchor,constant:PadSidebar.margin),
+            title.trailingAnchor.constraint(equalTo:trailingAnchor,constant:-12),
+            title.topAnchor.constraint(equalTo:topAnchor,constant:20),
+            title.bottomAnchor.constraint(equalTo:bottomAnchor,constant:-8)
         ])
     }
     required init?(coder:NSCoder) { fatalError() }

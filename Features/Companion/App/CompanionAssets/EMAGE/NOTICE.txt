@@ -1,0 +1,12 @@
+EMAGE Audio · Haiyang Liu and contributors
+https://huggingface.co/haiyangliu0/emage_audio/tree/b04466b83bdebd656844a2c416797d3131e34ede
+Model card license: Apache-2.0. The full terms are in Apache-2.0.txt.
+
+Xythera converted the audio-driven body network and upper and hand VQ models to
+a 64-frame ONNX graph. This derivative uses INT8 projections and FP16 convolution
+weights, precomputes four neutral seed frames for independent overlapping windows,
+and omits the face and lower-body decoders. Original weights, training data,
+SMPL-X meshes and PantoMatrix source code are not distributed in this folder.
+
+EMAGE: Towards Unified Holistic Co-Speech Gesture Generation via Expressive
+Masked Audio Gesture Modeling. CVPR 2024. https://arxiv.org/abs/2401.00374

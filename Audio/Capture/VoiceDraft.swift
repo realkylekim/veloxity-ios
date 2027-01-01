@@ -1,5 +1,4 @@
 import AVFoundation
-import Accelerate
 import NaturalLanguage
 import Speech
 import UIKit
@@ -65,14 +64,6 @@ final class VoiceAudioInput: @unchecked Sendable {
         }
     }
     private var ended = false
-    private var meter:Float = 0
-    private var fundamental:CGFloat = 0
-    var pitch:CGFloat {
-        lock.lock()
-        defer { lock.unlock() }
-        return fundamental
-    }
-
     // Normalized autocorrelation on a bounded window. Unvoiced buffers
     // produce no pitch cue. No retained samples or allocations in the tap.
     static func frequency(_ samples:UnsafePointer<Float>, count:Int, rate:Double) -> CGFloat {
@@ -98,22 +89,10 @@ final class VoiceAudioInput: @unchecked Sendable {
         return lag > 0 ? CGFloat(hz/Double(lag)) : 0
     }
 
-    var level:CGFloat {
-        lock.lock()
-        defer { lock.unlock() }
-        return CGFloat(meter)
-    }
-
     func append(_ buffer:AVAudioPCMBuffer) {
         lock.lock()
         defer { lock.unlock() }
         guard let request, !ended else { return }
-        if let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 {
-            var rms:Float = 0
-            vDSP_rmsqv(channel,1,&rms,vDSP_Length(buffer.frameLength))
-            fundamental = rms > 0.008 ? Self.frequency(channel,count:Int(buffer.frameLength),rate:buffer.format.sampleRate) : 0
-            meter = min(1,max(0,(20 * log10(max(rms,0.00001)) + 58) / 52))
-        }
         if budget > 0 {
             budget -= Double(buffer.frameLength) / buffer.format.sampleRate
             if budget > 0, let copy = buffer.copy() as? AVAudioPCMBuffer {
@@ -169,9 +148,10 @@ final class VoiceRecognitionSession {
     private var recognizer:SFSpeechRecognizer
     private var task:SFSpeechRecognitionTask?
     private var attempt = 0
-    var deviceOnly = false
     var alternatives:[Locale] = []
-    private var best:(String,Float,Locale)?
+    var contextualStrings: [String] = []
+    private var best:(String,Float,Locale,[WhisperStream.Word])?
+    private(set) var words: [WhisperStream.Word] = []
     private var replay:[AVAudioPCMBuffer] = []
     private var deadline:Task<Void,Never>?
     private var originalFailure:NSError?
@@ -198,11 +178,12 @@ final class VoiceRecognitionSession {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.taskHint = .dictation
         request.shouldReportPartialResults = recording == nil
-        if (deviceOnly || HybridRuntime.requiresDevice) && !next.supportsOnDeviceRecognition {
+        if !contextualStrings.isEmpty { request.contextualStrings = contextualStrings }
+        if !next.supportsOnDeviceRecognition {
             if attempt == 0 { completion(NSError(domain:"VeloxitySpeech",code:1,userInfo:[NSLocalizedDescriptionKey:L10n.string("voice.voice_draft.on_device_speech_recognition_is", table: .voice)])) }
             return false
         }
-        request.requiresOnDeviceRecognition = deviceOnly || HybridRuntime.requiresDevice || (attempt == 0 && next.supportsOnDeviceRecognition)
+        request.requiresOnDeviceRecognition = true
         if recording == nil, !input.attach(request,replay:attempt > 0) { return false }
         attempt += 1
         let token = attempt
@@ -210,6 +191,7 @@ final class VoiceRecognitionSession {
         recognizer = next
         task = next.recognitionTask(with:request) { [weak self] result,error in
             let text = result?.bestTranscription.formattedString
+            let words = result.map { VoiceLanguages.words($0.bestTranscription) } ?? []
             let final = result?.isFinal == true
             let confidence = result.map { VoiceLanguages.confidence($0.bestTranscription) } ?? 0
             let failure = error as NSError?
@@ -218,6 +200,7 @@ final class VoiceRecognitionSession {
                 if let text, !text.isEmpty {
                     if !self.hasText { self.input.discardOpening() }
                     self.hasText = true
+                    self.words = words
                     self.update(text)
                 }
                 guard self.attempt == token else { return }
@@ -226,7 +209,7 @@ final class VoiceRecognitionSession {
                     // if the final callback is empty or also carries an error.
                     let empty = text?.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty != false
                     if !self.alternatives.isEmpty, failure == nil, !empty, let text {
-                        self.best = (text,confidence,next.locale)
+                        self.best = (text,confidence,next.locale,words)
                         if confidence < 0.84, self.rescore() { return }
                     }
                     self.completion(failure ?? (empty ? NSError(domain:"kAFAssistantErrorDomain",code:1110) : nil))
@@ -279,10 +262,11 @@ final class VoiceRecognitionSession {
             guard result?.isFinal == true || error != nil else { return }
             let score = result.map { VoiceLanguages.confidence($0.bestTranscription) } ?? 0
             let phrase = result?.bestTranscription.formattedString ?? ""
+            let words = result.map { VoiceLanguages.words($0.bestTranscription) } ?? []
             Task { @MainActor in
                 guard let self, self.attempt == token else { return }
                 if error == nil, !phrase.isEmpty, score > (self.best?.1 ?? 0) + 0.045 {
-                    self.best = (phrase,score,locale)
+                    self.best = (phrase,score,locale,words)
                 }
                 self.probe()
             }
@@ -296,7 +280,7 @@ final class VoiceRecognitionSession {
         attempt += 1
         task?.cancel()
         replay.removeAll()
-        if let best { update(best.0); completion(nil) }
+        if let best { words = best.3; update(best.0); completion(nil) }
         else { completion(originalFailure ?? NSError(domain:"kAFAssistantErrorDomain",code:1110)) }
     }
 
@@ -304,16 +288,13 @@ final class VoiceRecognitionSession {
         let preferredVoice = [AppLocalePreferences.shared.effectiveVoiceLanguage] + Locale.preferredLanguages
         let candidates = VoiceRecognitionPolicy.alternates(for:recognizer.locale,
             supported:SFSpeechRecognizer.supportedLocales(),preferred:preferredVoice)
-        // Prefer a different backend. Another locally installed region can
-        // resolve to the exact same damaged speech asset.
-        var local:SFSpeechRecognizer?
         for locale in candidates {
             guard let candidate = SFSpeechRecognizer(locale:locale), candidate.isAvailable,
+                  candidate.supportsOnDeviceRecognition,
                   candidate.locale.language.maximalIdentifier != recognizer.locale.language.maximalIdentifier else { continue }
-            if !candidate.supportsOnDeviceRecognition { if deviceOnly || HybridRuntime.requiresDevice { continue }; return candidate }
-            if local == nil { local = candidate }
+            return candidate
         }
-        return local
+        return nil
     }
 
     func cancel() {
@@ -335,6 +316,8 @@ enum WatchVoice {
     enum Failure:Error { case invalidAudio, permission, unavailable, timeout, silent }
 
     static func transcribe(_ audio:Data,locale:String) async throws -> String {
+        let workload = ComputeResourceCoordinator.shared.begin(.asr)
+        defer { withExtendedLifetime(workload) {} }
         try Task.checkCancellation()
         let deadline = ContinuousClock.now + .seconds(10)
         let buffer = try decode(audio)
@@ -393,7 +376,7 @@ enum WatchVoice {
         let candidates = [locale] + VoiceRecognitionPolicy.alternates(for:locale,
             supported:SFSpeechRecognizer.supportedLocales(),preferred:Locale.preferredLanguages)
         guard let recognizer = candidates.lazy.compactMap({ SFSpeechRecognizer(locale:$0) }).first(where:{
-            $0.isAvailable && $0.locale.language.languageCode == locale.language.languageCode &&
+            $0.isAvailable && $0.supportsOnDeviceRecognition && $0.locale.language.languageCode == locale.language.languageCode &&
                 $0.locale.language.script == locale.language.script
         }) else { throw Failure.unavailable }
         let (results,sink) = AsyncThrowingStream<String,Error>.makeStream()
@@ -416,21 +399,33 @@ enum WatchVoice {
 
 /// Route changes can block for hundreds of milliseconds. Serialize activation
 /// and restoration away from UIKit. A cancelled start owns only its own lease.
-private final class VoiceCaptureRoute:@unchecked Sendable {
+final class VoiceCaptureRoute:@unchecked Sendable {
     static let shared = VoiceCaptureRoute()
     private let queue = DispatchQueue(label:"si.veloxity.voice.capture",qos:.userInitiated)
     private var owner:UUID?
+    private var outputOnly = false
     private var previous:(AVAudioSession.Category,AVAudioSession.Mode,AVAudioSession.CategoryOptions,TimeInterval)?
 
-    func activate(_ id:UUID, duplex:Bool) async throws {
+    // Submit activation and release in main-actor order. All AVAudioSession
+    // operations still run on the serial queue off the UI thread.
+    @MainActor func activate(_ id:UUID, duplex:Bool, playback:Bool = false) async throws {
+        try Task.checkCancellation()
         try await withCheckedThrowingContinuation { (done:CheckedContinuation<Void,Error>) in
             queue.async { [self] in
-                guard owner == nil else { done.resume(throwing:CocoaError(.featureUnsupported)); return }
                 let audio = AVAudioSession.sharedInstance()
-                previous = (audio.category,audio.mode,audio.categoryOptions,audio.preferredIOBufferDuration)
+                guard owner == nil || owner == id else { done.resume(throwing:CocoaError(.featureUnsupported)); return }
+                // A duplex route already supports playback. Upgrade playback-only
+                // once the user explicitly starts a microphone turn.
+                if owner == id && (!outputOnly || playback) { done.resume(); return }
+                if owner == nil {
+                    previous = (audio.category,audio.mode,audio.categoryOptions,audio.preferredIOBufferDuration)
+                }
                 owner = id
+                outputOnly = playback
                 do {
-                    if duplex {
+                    if playback {
+                        try audio.setCategory(.playback,mode:.spokenAudio)
+                    } else if duplex {
                         try audio.setCategory(.playAndRecord,mode:.voiceChat,options:[.defaultToSpeaker,.allowBluetoothHFP])
                         try? audio.setPreferredIOBufferDuration(0.01)
                     } else { try audio.setCategory(.record,mode:.measurement) }
@@ -444,7 +439,7 @@ private final class VoiceCaptureRoute:@unchecked Sendable {
         }
     }
 
-    func release(_ id:UUID) {
+    @MainActor func release(_ id:UUID) {
         queue.async { [self] in restore(id) }
     }
 
@@ -463,45 +458,87 @@ private final class VoiceCaptureRoute:@unchecked Sendable {
 final class VoiceDraft {
     private let engine = AVAudioEngine()
     private var recognition: VoiceRecognitionSession?
+    private var whisper: WhisperStream?
+    private var frames: VoiceTurnInput?
+    private var partial = ""
     private var generation = UUID()
     private var tapInstalled = false
     private var route:UUID?
     private(set) var active = false
     var announcesListening = false
+    var requiresEchoCancellation = false
+    var sessionLease: UUID?
+    var promptName: String?
+    private(set) var words: [WhisperStream.Word] = []
+    private var timing = SpeechTiming()
+    func resetConversation() {
+        timing = SpeechTiming()
+        sessionLease = nil
+        requiresEchoCancellation = false
+        promptName = nil
+        lastLocale = nil
+        words = []
+        language = nil
+        echoCancelled = false
+        managed = false
+    }
+
     var conversation = false
     var duplex = false
     var managed = false
     var language:String?
+    /// The language of plain dictation. The phone's own when nothing else asked for it.
+    var dictation:Locale?
     private(set) var lastLocale:Locale?
     private(set) var echoCancelled = false
     var onText: ((String) -> Void)?
-    var onFinal: (() -> Void)?
-    var level:CGFloat { recognition?.input.level ?? 0 }
-    var pitch:CGFloat { recognition?.input.pitch ?? 0 }
+    var onFinal: ((AudioIntelligenceContext) -> Void)?
+    func context(for transcript: String) -> AudioIntelligenceContext {
+        frames?.analysis.snapshot(transcript: transcript, timing: timing) ?? .unknown
+    }
     var onState: ((Bool) -> Void)?
     var onError: ((String) -> Void)?
+    /// Loudness from 0 to 1 for a waveform. Only dictation reports it, and no
+    /// samples leave the audio callback.
+    var onLevel: ((CGFloat) -> Void)?
+    nonisolated static func level(_ buffer:AVAudioPCMBuffer) -> CGFloat {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        var power:Float = 0
+        let count = Int(buffer.frameLength)
+        for index in 0..<count { power += samples[index] * samples[index] }
+        let decibels = 10 * log10(max(1e-9,power / Float(count)))
+        return CGFloat(min(1,max(0,(decibels + 48) / 34)))
+    }
 
     func start() async {
         stop()
         let id = generation
-        let permission = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        words = []
+        timing = SpeechTiming()
+        let lease = sessionLease
+        let inputLocale = language ?? AppLocalePreferences.shared.effectiveVoiceLanguage
+        let useWhisper = conversation && WhisperStream.isAvailable(for: inputLocale)
+        let locales = conversation ? VoiceLanguages.ordered(language,previous:lastLocale) : [dictation ?? .current]
+        var recognizer: SFSpeechRecognizer?
+        if !useWhisper {
+            let permission = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+            }
+            guard id == generation else { return }
+            guard permission == .authorized else { onError?(L10n.string("voice.voice_draft.allow_speech_recognition_in_settings", table: .voice)); return }
+            recognizer = locales.lazy.compactMap({ SFSpeechRecognizer(locale:$0) }).first(where:{
+                $0.isAvailable && $0.supportsOnDeviceRecognition
+            })
+            guard recognizer != nil else {
+                onError?(conversation
+                    ? L10n.string("voice.voice_draft.choose_an_installed_language_or", table: .voice)
+                    : L10n.string("voice.voice_draft.on_device_speech_recognition_is", table: .voice))
+                return
+            }
         }
-        guard id == generation else { return }
-        guard permission == .authorized else { onError?(L10n.string("voice.voice_draft.allow_speech_recognition_in_settings", table: .voice)); return }
         let microphone = await AVAudioApplication.requestRecordPermission()
         guard id == generation else { return }
         guard microphone else { onError?(L10n.string("voice.voice_draft.allow_microphone_access_in_settings", table: .voice)); return }
-        let locales = conversation ? VoiceLanguages.ordered(language,previous:lastLocale) : [.current]
-        guard let recognizer = locales.lazy.compactMap({ SFSpeechRecognizer(locale:$0) }).first(where:{
-            $0.isAvailable && (!self.conversation || $0.supportsOnDeviceRecognition)
-        }) else {
-            if conversation {
-                onError?(L10n.string("voice.voice_draft.choose_an_installed_language_or", table: .voice))
-                return
-            }
-            onError?(L10n.string("voice.voice_draft.dictation_is_unavailable_you_can", table: .voice)); return
-        }
         do {
             if announcesListening, TouchFeedback.shared.canPlay {
                 let length = TactilePattern.duration(.voiceListen, tuning: TouchFeedback.shared.tuning(for: .voiceListen))
@@ -514,40 +551,95 @@ final class VoiceDraft {
             guard id == generation else { return }
             if Task.isCancelled { stop(); return }
             if !managed {
-                route = id
-                try await VoiceCaptureRoute.shared.activate(id,duplex:duplex)
+                route = lease == nil ? id : nil
+                try await VoiceCaptureRoute.shared.activate(lease ?? id, duplex: duplex)
             }
             guard id == generation else {
-                // Stop can run before the activation closure even joins the
-                // serial queue. Release this late lease, never a newer one.
-                VoiceCaptureRoute.shared.release(id)
+                // stop() or the owning session already enqueued release.
+                // A continuous session keeps its route between turns.
                 return
             }
             if Task.isCancelled { stop(); return }
             let input = engine.inputNode
-            if input.isVoiceProcessingEnabled != duplex { try input.setVoiceProcessingEnabled(duplex) }
-            echoCancelled = input.isVoiceProcessingEnabled
+            if input.isVoiceProcessingEnabled != duplex {
+                do { try input.setVoiceProcessingEnabled(duplex) }
+                catch { if requiresEchoCancellation || !duplex { throw error } }
+            }
+            if input.isVoiceProcessingEnabled {
+                input.isVoiceProcessingBypassed = false
+                input.isVoiceProcessingAGCEnabled = true
+            }
+            echoCancelled = input.isVoiceProcessingEnabled && !input.isVoiceProcessingBypassed
+            guard !requiresEchoCancellation || echoCancelled else { throw CocoaError(.featureUnsupported) }
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
-            let session = VoiceRecognitionSession(recognizer:recognizer,update:{ [weak self] text in
-                guard let self, self.generation == id else { return }
-                self.onText?(text)
-            },completion:{ [weak self] failure in
-                guard let self, self.generation == id else { return }
-                if failure == nil { self.lastLocale = self.recognition?.locale }
-                self.stop()
-                if let failure { self.onError?(VoiceRecognitionPolicy.explanation(failure)) }
-                else { self.onFinal?() }
-            })
-            session.deviceOnly = conversation
-            if conversation, language == nil, !VoiceLanguages.constrained {
-                session.alternatives = locales.filter { $0.language.languageCode != recognizer.locale.language.languageCode }
+            if let recognizer {
+                let session = VoiceRecognitionSession(recognizer:recognizer,update:{ [weak self] text in
+                    guard let self, self.generation == id else { return }
+                    self.words = self.recognition?.words ?? []
+                    self.timing = SpeechTiming(language: self.recognition?.locale.identifier, words: self.words)
+                    self.partial = text
+                    self.onText?(text)
+                },completion:{ [weak self] failure in
+                    guard let self, self.generation == id else { return }
+                    self.complete(locale:self.recognition?.locale, error:failure.map(VoiceRecognitionPolicy.explanation))
+                })
+                if conversation {
+                    session.contextualStrings = VoiceVocabulary.prompt(name: promptName)
+                        .components(separatedBy: ", ").filter { !$0.isEmpty }
+                }
+                if conversation, language == nil, !VoiceLanguages.constrained {
+                    session.alternatives = locales.filter { $0.language.languageCode != recognizer.locale.language.languageCode }
+                }
+                recognition = session
+                session.start()
+            } else {
+                whisper = WhisperStream(languageHint: inputLocale,
+                                        prompt: VoiceVocabulary.prompt(name: promptName)) { [weak self] event in
+                    guard let self, self.generation == id else { return }
+                    self.words = event.words
+                    self.timing = SpeechTiming(language: event.language, words: event.words)
+                    let text = event.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if event.failure == nil, !text.isEmpty {
+                        self.partial = text
+                        self.onText?(text)
+                    }
+                    guard self.generation == id, event.isFinal else { return }
+                    let locale = event.language.map { Locale(identifier: $0) }
+                    if event.failure != nil {
+                        self.complete(locale:nil, error:L10n.string("voice.voice_draft.on_device_speech_recognition_is", table: .voice))
+                    } else if text.isEmpty {
+                        self.complete(locale:nil, error:L10n.string("voice.voice_draft.no_speech_detected_try_speaking", table: .voice))
+                    } else {
+                        self.complete(locale:locale, error:nil)
+                    }
+                }
             }
-            recognition = session
-            session.start()
             guard generation == id else { return }
-            input.installTap(onBus:0,bufferSize:1024,format:format) { [sink = session.input] buffer,_ in
-                sink.append(buffer)
+            if !conversation, let sink = recognition?.input {
+                input.installTap(onBus:0,bufferSize:1024,format:format) { [weak self] buffer,_ in
+                    sink.append(buffer)
+                    let level = Self.level(buffer)
+                    Task { @MainActor in
+                        guard let self, self.generation == id else { return }
+                        self.onLevel?(level)
+                    }
+                }
+            } else {
+                let failed: @Sendable () -> Void = { [weak self, whisper] in
+                    if let whisper { whisper.fail(.invalidAudio); return }
+                    Task { @MainActor in
+                        guard let self, self.generation == id else { return }
+                        self.complete(locale:nil, error:L10n.string("voice.voice_draft.speech_recognition_stopped_check_your", table: .voice))
+                    }
+                }
+                guard let frames = VoiceTurnInput(format:format, apple:recognition?.input, whisper:whisper, onFailure:failed) else {
+                    throw CocoaError(.featureUnsupported)
+                }
+                self.frames = frames
+                input.installTap(onBus:0,bufferSize:512,format:format) { [weak frames] buffer,_ in
+                    frames?.append(buffer)
+                }
             }
             tapInstalled = true
             engine.prepare()
@@ -561,19 +653,33 @@ final class VoiceDraft {
         }
     }
 
+    private func complete(locale: Locale?, error: String?) {
+        let audio = context(for: partial)
+        if error == nil, let locale { lastLocale = locale }
+        stop()
+        if let error { onError?(error) }
+        else { onFinal?(audio) }
+    }
+
     /// Let Speech finalize the utterance. A user-initiated stop still cancels
     /// immediately and never goes through the automatic-send callback.
     func finishUtterance() {
-        guard active else { return }
-        if tapInstalled { engine.inputNode.removeTap(onBus:0); tapInstalled = false }
+        guard active, tapInstalled else { return }
+        engine.inputNode.removeTap(onBus:0)
+        tapInstalled = false
         engine.stop()
-        recognition?.input.finish()
+        if let frames { frames.finish() }
+        else { recognition?.input.finish() }
     }
 
     func stop() {
         generation = UUID()
         if engine.isRunning { engine.stop() }
         if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
+        frames = nil
+        partial = ""
+        whisper?.cancel()
+        whisper = nil
         recognition?.cancel()
         recognition = nil
         if let route {
@@ -650,6 +756,12 @@ enum VoiceLanguages {
         }.map { Locale(identifier:$0) }
     }
 
+    static func words(_ transcript: SFTranscription) -> [WhisperStream.Word] {
+        transcript.segments.map {
+            .init(text: $0.substring, start: $0.timestamp, end: $0.timestamp + $0.duration, confidence: $0.confidence)
+        }
+    }
+
     static func confidence(_ transcript:SFTranscription) -> Float {
         let parts = transcript.segments
         guard !parts.isEmpty else { return 0 }
@@ -684,12 +796,17 @@ enum VoiceLanguages {
     static func language(_ text:String, fallback:String) -> String {
         // Short names and abbreviations don't provide enough context for language detection.
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
-        if !letters.isEmpty, letters.allSatisfy({ (0x3400...0x9FFF).contains($0.value) }) { return "zh-TW" }
+        if !letters.isEmpty, letters.allSatisfy({ (0x3400...0x9FFF).contains($0.value) }) {
+            let base = fallback.prefix(2).lowercased()
+            if base == "ja" || base == "ko" { return fallback }
+            return MandarinLanguageProfile.hanLocale(fallback)
+        }
         if !letters.isEmpty, letters.count <= 4, letters.allSatisfy({ $0.isASCII }) { return "en-US" }
         let detector = NLLanguageRecognizer()
         detector.languageConstraints = [.traditionalChinese,.simplifiedChinese,.english,.japanese,.korean,.french,.german]
         detector.processString(text)
         guard let code = detector.dominantLanguage?.rawValue.prefix(2) else { return fallback }
+        if code == "zh" { return MandarinLanguageProfile.hanLocale(fallback) }
         return codes.first { $0.hasPrefix(code) } ?? fallback
     }
 }

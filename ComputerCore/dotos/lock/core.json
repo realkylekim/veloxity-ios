@@ -1,0 +1,876 @@
+{
+ "release": "v3.25",
+ "arch": "x86",
+ "packages": [
+  {
+   "name": "alpine-base",
+   "version": "3.25.1-r0",
+   "from": "main",
+   "sha256": "b90f119b73fee690a15fac781d2616a0b0b08e914333bb15b5135d42134d117e",
+   "size": 1321,
+   "license": "MIT",
+   "origin": "alpine-base",
+   "commit": "23591324c1a3658d08c79dbf8ddda4dec89627a4"
+  },
+  {
+   "name": "alpine-baselayout",
+   "version": "3.8.0-r0",
+   "from": "main",
+   "sha256": "662d712c40feb3cb6cfbbe6742d76696f3e8ef2a49ee9228b9e24117584c19bc",
+   "size": 8290,
+   "license": "GPL-2.0-only",
+   "origin": "alpine-baselayout",
+   "commit": "5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65"
+  },
+  {
+   "name": "alpine-baselayout-data",
+   "version": "3.8.0-r0",
+   "from": "main",
+   "sha256": "8eed796bf8b2d52fb5fdc910095d04c5eb78c28a9d12811ba2162654642435f0",
+   "size": 10798,
+   "license": "GPL-2.0-only",
+   "origin": "alpine-baselayout",
+   "commit": "5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65"
+  },
+  {
+   "name": "alpine-conf",
+   "version": "3.23.0-r0",
+   "from": "main",
+   "sha256": "8c9b2525f4b8a07e16041a62ea078f792c0bdb7e1080db0fbea252596e4f1e9b",
+   "size": 67251,
+   "license": "MIT",
+   "origin": "alpine-conf",
+   "commit": "ca11c3a11487ce586bfdeb4330d3ed6e22b1531b"
+  },
+  {
+   "name": "alpine-keys",
+   "version": "2.6-r0",
+   "from": "main",
+   "sha256": "32f9ac034f4fbe060d6409c4ecc14be5ba0c28e887b198ffd225e490583b58a2",
+   "size": 12754,
+   "license": "MIT",
+   "origin": "alpine-keys",
+   "commit": "b9f23becced4d7b3ccc0fa0f28530243ccd314a0"
+  },
+  {
+   "name": "alpine-release",
+   "version": "3.25.1-r0",
+   "from": "main",
+   "sha256": "5d2423b8625f196acd629223315c586253d3528850cc7ef17228e4471f37c2d5",
+   "size": 2088,
+   "license": "MIT",
+   "origin": "alpine-base",
+   "commit": "23591324c1a3658d08c79dbf8ddda4dec89627a4"
+  },
+  {
+   "name": "apk-tools",
+   "version": "3.0.15-r0",
+   "from": "main",
+   "sha256": "7271e361a73d103f3f85c044395eb69aa2247bbf9d4a44f2e807fde2677140a0",
+   "size": 60593,
+   "license": "GPL-2.0-only",
+   "origin": "apk-tools",
+   "commit": "1ab06b81452f9ddca1beed16552c2244afe2fac1"
+  },
+  {
+   "name": "bash",
+   "version": "5.3.9-r2",
+   "from": "main",
+   "sha256": "621cfe0ab7d6c9dfbc22e8ebf66a9f69c0f0eaaf287fc2f51a7d4e12fe207025",
+   "size": 494201,
+   "license": "GPL-3.0-or-later",
+   "origin": "bash",
+   "commit": "052899da729dfcd14a202ddd63e5d5cc5e2fb533"
+  },
+  {
+   "name": "bridge",
+   "version": "1.5-r5",
+   "from": "main",
+   "sha256": "b1949c7077f5ee6266fea880a77bf55da32823080f3d1d90afca30af73667b8c",
+   "size": 2866,
+   "license": "GPL-2.0-or-later",
+   "origin": "bridge",
+   "commit": "8bac74716d06c84627ab02d101fd9d2bafd0a34c"
+  },
+  {
+   "name": "brotli-libs",
+   "version": "1.2.1-r0",
+   "from": "main",
+   "sha256": "cecb2446890a49f5dcaed0d996812a6a2040e4477a7d3a603af1c5d853c71052",
+   "size": 409475,
+   "license": "MIT",
+   "origin": "brotli",
+   "commit": "e3aa9d35acbcb4c1f595629ed44299f586ccca59"
+  },
+  {
+   "name": "busybox",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "0e9e468a821a2edd51c2e594f3f2aed020f9d45aab23fb5fc95a1b25ef7f7d61",
+   "size": 513625,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "busybox-binsh",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "88bf89ff08a076caab0a190ad7d928a6872547e8f418a1241e2b987defbcdcd0",
+   "size": 1567,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "busybox-mdev-openrc",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "32b05df5bf3fa403d3e432c7a96b12243cb21d1c4689b486a1367fbed516ba42",
+   "size": 2036,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "busybox-openrc",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "b3224731501b7aa5e82a4c3760e643b525318b5ac743871e98ccf1f4a47e7f52",
+   "size": 3762,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "busybox-suid",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "ae54315b878bffed03cbfc774a30dee02e08b3c21f457edf3f022b1ff63c2e07",
+   "size": 4191,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "c-ares",
+   "version": "1.34.9-r0",
+   "from": "main",
+   "sha256": "5bd885343460f06f4096ed367caef860459ad0c6858fa399c1894000a168006a",
+   "size": 120945,
+   "license": "MIT",
+   "origin": "c-ares",
+   "commit": "863067b6a03960f8a8c52f4b8f668f71601ea706"
+  },
+  {
+   "name": "ca-certificates",
+   "version": "20261020-r0",
+   "from": "main",
+   "sha256": "55b507dea5889bf52dadd044f44794ac3b69a094fbac6140ed42253d2c3fd563",
+   "size": 129807,
+   "license": "MPL-2.0 AND MIT",
+   "origin": "ca-certificates",
+   "commit": "1c5642bff0a86736a8ae3a78f13977867add64ff"
+  },
+  {
+   "name": "ca-certificates-bundle",
+   "version": "20261020-r0",
+   "from": "main",
+   "sha256": "837b259c2bbd6346fa2355ba14d5a3fac3acd0b8b26faa8e303155197b7bbcb9",
+   "size": 107117,
+   "license": "MPL-2.0 AND MIT",
+   "origin": "ca-certificates",
+   "commit": "1c5642bff0a86736a8ae3a78f13977867add64ff"
+  },
+  {
+   "name": "curl",
+   "version": "8.24.0-r0",
+   "from": "main",
+   "sha256": "4ea6be26c2fea2a3eb492de600120cb9b2cec4dfc19f2036575b6915aadad21b",
+   "size": 186849,
+   "license": "curl",
+   "origin": "curl",
+   "commit": "12256f18f979810fd867a920ef3c2b3262c0f15f"
+  },
+  {
+   "name": "dcron",
+   "version": "4.6-r0",
+   "from": "community",
+   "sha256": "d2e32c7f935e516ebd21de4b0c1d8bafda3b17bc143e854b5c0ed05a407a4e32",
+   "size": 21511,
+   "license": "GPL-2.0-or-later",
+   "origin": "dcron",
+   "commit": "7d0a2109083e1c54b3b95fbe244b3f0b1eb70b0a"
+  },
+  {
+   "name": "dcron-openrc",
+   "version": "4.6-r0",
+   "from": "community",
+   "sha256": "7efe2ebdab6190d6b6c3d8bd58631569ee44670eada8ca68180fb009c17f47f0",
+   "size": 1778,
+   "license": "GPL-2.0-or-later",
+   "origin": "dcron",
+   "commit": "7d0a2109083e1c54b3b95fbe244b3f0b1eb70b0a"
+  },
+  {
+   "name": "doas",
+   "version": "6.8.2-r8",
+   "from": "main",
+   "sha256": "aece0752ff503a4e31d5423664e4f5915298319153b0f94bf78eb239b82bba54",
+   "size": 17405,
+   "license": "ISC",
+   "origin": "doas",
+   "commit": "3a55d7eb7b4b1e865bb0742590c2090e16f25fb9"
+  },
+  {
+   "name": "git",
+   "version": "2.56.1-r0",
+   "from": "main",
+   "sha256": "88409848ef22cc9c22e1a5ce858edc400b79ba295c197ffd227f19e3deaea620",
+   "size": 3751365,
+   "license": "GPL-2.0-only",
+   "origin": "git",
+   "commit": "f2a107417b574d025cbde2a6631fbc54017d6a85"
+  },
+  {
+   "name": "git-init-template",
+   "version": "2.56.1-r0",
+   "from": "main",
+   "sha256": "93ec456991e245f91b26313c6474497b90133e8ff80c30c3c5504a74015738c5",
+   "size": 10835,
+   "license": "GPL-2.0-only",
+   "origin": "git",
+   "commit": "f2a107417b574d025cbde2a6631fbc54017d6a85"
+  },
+  {
+   "name": "ifupdown-ng",
+   "version": "0.13.0-r0",
+   "from": "main",
+   "sha256": "7a43c638dc15f638b1e3bf3193793130bf70ca598caa6e1b2cd112b1fce9293a",
+   "size": 68150,
+   "license": "ISC",
+   "origin": "ifupdown-ng",
+   "commit": "2c26ffc5e83fc3bc626f2516235b465e67606bf9"
+  },
+  {
+   "name": "jq",
+   "version": "1.8.2-r0",
+   "from": "main",
+   "sha256": "99c38b1a1d1ac5578fd59f138f8a051696bab13a6e72ea2ec9c3b05a650c80f4",
+   "size": 170318,
+   "license": "MIT",
+   "origin": "jq",
+   "commit": "62e45d02acc00bafe5cd6aab95284a6be879c8e0"
+  },
+  {
+   "name": "less",
+   "version": "710-r0",
+   "from": "main",
+   "sha256": "ad7dc045e1092ef96dae382bdf3268ae3738e8998502e0a96e79ac74351a396d",
+   "size": 114716,
+   "license": "GPL-3.0-or-later OR BSD-2-Clause",
+   "origin": "less",
+   "commit": "d1f50baf95a5f577fe6d7a92b6d8f76825461f13"
+  },
+  {
+   "name": "libapk",
+   "version": "3.0.15-r0",
+   "from": "main",
+   "sha256": "70fc6feceb99fafaea444c85ac6b5876cf6b2fc5eae63aa0fd96575332360322",
+   "size": 151444,
+   "license": "GPL-2.0-only",
+   "origin": "apk-tools",
+   "commit": "1ab06b81452f9ddca1beed16552c2244afe2fac1"
+  },
+  {
+   "name": "libbz2",
+   "version": "1.0.8-r6",
+   "from": "main",
+   "sha256": "1a2225cc55eae45b5872e19fad8e263592bda2b69f270356a1d87c06a5cb841a",
+   "size": 36457,
+   "license": "bzip2-1.0.6",
+   "origin": "bzip2",
+   "commit": "33283848034c9885d984c8e8697c645c57324938"
+  },
+  {
+   "name": "libcap2",
+   "version": "2.78-r1",
+   "from": "main",
+   "sha256": "70343e6f6016ff0c3480329dc3352e3118f59daa6c0fa616b8687ebcfe9a9f36",
+   "size": 23273,
+   "license": "BSD-3-Clause OR GPL-2.0-only",
+   "origin": "libcap",
+   "commit": "7daca2f1f7480ef116712b7763095bc5b2937838"
+  },
+  {
+   "name": "libcrypto3",
+   "version": "3.5.10-r0",
+   "from": "main",
+   "sha256": "72fd312912e60ee8e860c57a5e776e3334a7f7d42e4a2ee9cde5d3528aa2ab16",
+   "size": 1790243,
+   "license": "Apache-2.0",
+   "origin": "openssl",
+   "commit": "50ad5d792191f346db948d0ca6614c561e3d3b4b"
+  },
+  {
+   "name": "libcurl",
+   "version": "8.24.0-r0",
+   "from": "main",
+   "sha256": "b4d82004253335fb07345221aa51a79f418ba319667c1d830334675ba67bbbf8",
+   "size": 393193,
+   "license": "curl",
+   "origin": "curl",
+   "commit": "12256f18f979810fd867a920ef3c2b3262c0f15f"
+  },
+  {
+   "name": "libedit",
+   "version": "20260512.3.1-r0",
+   "from": "main",
+   "sha256": "afdb0f76cbb9168d85d7181bb33048c9e57e803315da1d9776857c1fb8d56643",
+   "size": 78505,
+   "license": "BSD-3-Clause",
+   "origin": "libedit",
+   "commit": "64eafb25d375638d91df992d3603256ff8df52e2"
+  },
+  {
+   "name": "libevent",
+   "version": "2.1.13-r0",
+   "from": "main",
+   "sha256": "0467da29bead395949fbed047f2951fee6d3588875aa3140fad0d5da864613e9",
+   "size": 299014,
+   "license": "BSD-3-Clause",
+   "origin": "libevent",
+   "commit": "a84430aef244db9c64c24f3c048f822c4b86ffe0"
+  },
+  {
+   "name": "libexpat",
+   "version": "2.11.0-r0",
+   "from": "main",
+   "sha256": "c34b7e67331105eaecc86ec23cfe0ef00d054d22ec2bb20251895ec8beb74eb7",
+   "size": 67968,
+   "license": "MIT",
+   "origin": "expat",
+   "commit": "17a850105cb64f89503b8f0735b3330a65830387"
+  },
+  {
+   "name": "libffi",
+   "version": "3.8.3-r0",
+   "from": "main",
+   "sha256": "9de965f327472f6973db83dfab19cd48c4dbecd18fe4431b721950dfdc7cf7da",
+   "size": 18975,
+   "license": "MIT",
+   "origin": "libffi",
+   "commit": "d99c3fd8c7f7a57b42ca1d1dca5638879aac924c"
+  },
+  {
+   "name": "libgcc",
+   "version": "15.2.0-r9",
+   "from": "main",
+   "sha256": "bc5552f11667c63e42afc844a526452c11fe87610cfc54548dc4796d57b6ee5e",
+   "size": 99873,
+   "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+   "origin": "gcc",
+   "commit": "21530a8b7b00b34c648a6b3744d461f32203a885"
+  },
+  {
+   "name": "libidn2",
+   "version": "2.3.8-r0",
+   "from": "main",
+   "sha256": "464dc918b47a45b06791c6dac4353f7dc663edfca379060a447ff2db42b2b533",
+   "size": 105124,
+   "license": "GPL-2.0-or-later OR LGPL-3.0-or-later",
+   "origin": "libidn2",
+   "commit": "8240e09aa2fdd8f9979b2016be082273965aff0c"
+  },
+  {
+   "name": "libncursesw",
+   "version": "6.6_p20261114-r0",
+   "from": "main",
+   "sha256": "37a1e9f45f83ca6a8b5f1e6d0f152f61009226cf865e5a85172cfb9b5f4bebf4",
+   "size": 164473,
+   "license": "X11",
+   "origin": "ncurses",
+   "commit": "ab3642382454a22a21319ef99ee271d18233b069"
+  },
+  {
+   "name": "libpanelw",
+   "version": "6.6_p20261114-r0",
+   "from": "main",
+   "sha256": "6581fcd556944f6babe6a9936c23019ecec5e4156abf732aec0dfdaf7af35645",
+   "size": 6008,
+   "license": "X11",
+   "origin": "ncurses",
+   "commit": "ab3642382454a22a21319ef99ee271d18233b069"
+  },
+  {
+   "name": "libpsl",
+   "version": "0.21.5-r3",
+   "from": "main",
+   "sha256": "e3300c20156ea5c2336ab457cfabbc068253bf873e379b4e5598cbb6c24c31c6",
+   "size": 55192,
+   "license": "MIT",
+   "origin": "libpsl",
+   "commit": "6bd45b53fb316dc01bda59f5feaf1e127eb64f22"
+  },
+  {
+   "name": "libssl3",
+   "version": "3.5.10-r0",
+   "from": "main",
+   "sha256": "a82e984cf19d9e5e807d4046118a884698506f8419c07c9ba0f1c145cb4c448d",
+   "size": 401919,
+   "license": "Apache-2.0",
+   "origin": "openssl",
+   "commit": "50ad5d792191f346db948d0ca6614c561e3d3b4b"
+  },
+  {
+   "name": "libstdc++",
+   "version": "15.2.0-r9",
+   "from": "main",
+   "sha256": "e674700c86b5ce605b01d7b18017ec51613bf6069c8210494128d0f009061fae",
+   "size": 1052088,
+   "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+   "origin": "gcc",
+   "commit": "21530a8b7b00b34c648a6b3744d461f32203a885"
+  },
+  {
+   "name": "libunistring",
+   "version": "1.4.2-r0",
+   "from": "main",
+   "sha256": "556fab28ce8cda64c0812a9990f16dd698b5b7696ca30ad133adde02b292da16",
+   "size": 742422,
+   "license": "GPL-2.0-or-later OR LGPL-3.0-or-later",
+   "origin": "libunistring",
+   "commit": "30d9f19340385b2cd16eaf1cc6a9a8b30c4afe1c"
+  },
+  {
+   "name": "mdev-conf",
+   "version": "4.11.2-r0",
+   "from": "main",
+   "sha256": "f86347e1ad40358e1d5718f6e15b8f24300f4042c2bc923048acaf29ab329ff8",
+   "size": 5819,
+   "license": "MIT",
+   "origin": "mdev-conf",
+   "commit": "a15cb52a9ac70689ac7b00139917fe5c65cdef9f"
+  },
+  {
+   "name": "mpdecimal",
+   "version": "4.0.1-r0",
+   "from": "main",
+   "sha256": "48329db1322756120dd4ae2927493b458baa9869d2d53ca87904d14ddfd41f8e",
+   "size": 84923,
+   "license": "BSD-2-Clause",
+   "origin": "mpdecimal",
+   "commit": "c0519b85456e9b838e3142e1d233aab0b433b476"
+  },
+  {
+   "name": "musl",
+   "version": "1.2.6-r7",
+   "from": "main",
+   "sha256": "e56f1e37aa53b827cfcedef44bec8e06d47cff5f6ced588f1c8f9177b2a855c5",
+   "size": 415837,
+   "license": "MIT",
+   "origin": "musl",
+   "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac"
+  },
+  {
+   "name": "musl-utils",
+   "version": "1.2.6-r7",
+   "from": "main",
+   "sha256": "df118ca9e89b44aec8b7cec0278a3e761f1480da7e4eeb7b59fe4efb7a167890",
+   "size": 13898,
+   "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
+   "origin": "musl",
+   "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac"
+  },
+  {
+   "name": "ncurses-terminfo-base",
+   "version": "6.6_p20261114-r0",
+   "from": "main",
+   "sha256": "f9d064a61e3fca59d33193d377ec48fe5ce58a506c83ef97774dab93d8e5ea12",
+   "size": 22604,
+   "license": "X11",
+   "origin": "ncurses",
+   "commit": "ab3642382454a22a21319ef99ee271d18233b069"
+  },
+  {
+   "name": "nghttp2-libs",
+   "version": "1.71.0-r0",
+   "from": "main",
+   "sha256": "ce6e4b604d8c7797931bdecca78cd4c49ee0132748c4fd46cc2adcf997c8d62d",
+   "size": 65700,
+   "license": "MIT",
+   "origin": "nghttp2",
+   "commit": "f1de02360edd4c640f0661262a930f4cad6c2c2f"
+  },
+  {
+   "name": "oniguruma",
+   "version": "6.9.10-r0",
+   "from": "main",
+   "sha256": "42d5ee7b5fee3a22f912c20ed10b0d69d7cc525e8349fc5d4de36e8787024891",
+   "size": 188930,
+   "license": "BSD-2-Clause",
+   "origin": "oniguruma",
+   "commit": "31082e89063dfb6b02af0b38c46af803a118137a"
+  },
+  {
+   "name": "openrc",
+   "version": "0.64.3-r1",
+   "from": "main",
+   "sha256": "db654062348ddecf6e813aadfbbbe6a7784cc1b7bafdf5f563a753d20bce06d4",
+   "size": 247926,
+   "license": "BSD-2-Clause",
+   "origin": "openrc",
+   "commit": "d67735c2209c102fc1c6b0695f6f35b3646a6fbf"
+  },
+  {
+   "name": "openrc-user",
+   "version": "0.64.3-r1",
+   "from": "main",
+   "sha256": "8a7a86d8696bd0570d54ae6014b37f7479b446b06780ef9b82061a4df5b3195b",
+   "size": 6483,
+   "license": "BSD-2-Clause",
+   "origin": "openrc",
+   "commit": "d67735c2209c102fc1c6b0695f6f35b3646a6fbf"
+  },
+  {
+   "name": "openssh",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "eb3f8af2f67dab0223d9194ea7718a3c6b9b3be417420f5a76b3ccc65dea4db0",
+   "size": 137241,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-client-common",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "4ff02daf7e0c40f898ca1da21151028177953dd1683d40f62ccfa419671c66e8",
+   "size": 843698,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-client-default",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "00c8fcdc3289da4f98ddac5773117e3e1b70b703b1335b93daa4618d7c3b3667",
+   "size": 353196,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-keygen",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "df94fbcb31a57fa577beb0bcaecc4286e459289f6b373112c28f8965f070b164",
+   "size": 201048,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-server",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "d8e9ec3b739753e57a003ee99183e5e4f423f7961192a5ffa20162803f7d1aac",
+   "size": 941845,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-server-common",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "eb519db50fec0180d387b13bbcaa684713a326f22087a6c9939b978f36042c23",
+   "size": 3202,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-server-common-openrc",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "4747892d9455ca5548a8398c3c1d8910ef5163488e5bf6460cfd7d556e56082a",
+   "size": 3624,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "openssh-sftp-server",
+   "version": "10.6_p2-r0",
+   "from": "main",
+   "sha256": "57027ac46cf164f563b1aab76f0652d665ca19680b16a1bd13534c9d81296dd1",
+   "size": 63009,
+   "license": "SSH-OpenSSH",
+   "origin": "openssh",
+   "commit": "819ca256416f083854095c167c495d2cc664fd57"
+  },
+  {
+   "name": "pcre2",
+   "version": "10.49-r0",
+   "from": "main",
+   "sha256": "765a813507f4e29f07797b53a3b64399365f7499365d937b1f5fd7c2521aa63f",
+   "size": 326947,
+   "license": "BSD-3-Clause",
+   "origin": "pcre2",
+   "commit": "da48785f59e5dda94cfe8e5017f13499dbde6e8d"
+  },
+  {
+   "name": "pixman",
+   "version": "0.46.4-r0",
+   "from": "main",
+   "sha256": "0447e09c9a8e0fbd6f7445a395d9879457b255551ee225e49e271380eca51a34",
+   "size": 245453,
+   "license": "MIT",
+   "origin": "pixman",
+   "commit": "9337ac809a431f004386ea3e279e3d55f770e7d3"
+  },
+  {
+   "name": "py3-pip",
+   "version": "26.2.1-r1",
+   "from": "main",
+   "sha256": "e1f29f6ed5e5c34e14d016733e7879050b7bd7b705b1ac2b49723f30dd915107",
+   "size": 1672616,
+   "license": "MIT",
+   "origin": "py3-pip",
+   "commit": "4d83a9b1b3eab70057690fc8fbca0897889c4099"
+  },
+  {
+   "name": "py3-pip-pyc",
+   "version": "26.2.1-r1",
+   "from": "main",
+   "sha256": "6514cce437887132bddcd9e7b0dc4440c508df06dffc80ecbb454c36fc7fa047",
+   "size": 2265208,
+   "license": "MIT",
+   "origin": "py3-pip",
+   "commit": "4d83a9b1b3eab70057690fc8fbca0897889c4099"
+  },
+  {
+   "name": "pyc",
+   "version": "3.14.11-r0",
+   "from": "main",
+   "sha256": "c968c6befeef8aae8ca319860abc278f1cc74590fe719a673106f7748e206f30",
+   "size": 1270,
+   "license": "PSF-2.0",
+   "origin": "python3",
+   "commit": "30e4c1c626052d2b05c8db4e5f6b56cb00a5bcd3"
+  },
+  {
+   "name": "python3",
+   "version": "3.14.11-r0",
+   "from": "main",
+   "sha256": "4f173fa24daa245b18957ba00d2a87cd42962e512786c47653b58f8efdd2fff5",
+   "size": 8878651,
+   "license": "PSF-2.0",
+   "origin": "python3",
+   "commit": "30e4c1c626052d2b05c8db4e5f6b56cb00a5bcd3"
+  },
+  {
+   "name": "python3-pyc",
+   "version": "3.14.11-r0",
+   "from": "main",
+   "sha256": "63f3d1958c3bb7cc2bdf7e6bea67dee76fbca2e485981c148c56eafc9c100e12",
+   "size": 1328,
+   "license": "PSF-2.0",
+   "origin": "python3",
+   "commit": "30e4c1c626052d2b05c8db4e5f6b56cb00a5bcd3"
+  },
+  {
+   "name": "python3-pycache-pyc0",
+   "version": "3.14.11-r0",
+   "from": "main",
+   "sha256": "00eddeb36ffc99d6da33ad860cb568b765d23c44e188d20dc53cabeba6550db9",
+   "size": 4651403,
+   "license": "PSF-2.0",
+   "origin": "python3",
+   "commit": "30e4c1c626052d2b05c8db4e5f6b56cb00a5bcd3"
+  },
+  {
+   "name": "readline",
+   "version": "8.3.3-r1",
+   "from": "main",
+   "sha256": "71f62322e0328cf6e7f0ef1cd05da22f8e54fd38d851b7bead16b23c802ffe50",
+   "size": 128288,
+   "license": "GPL-3.0-or-later",
+   "origin": "readline",
+   "commit": "a854c03acdac188901fb012f7acbee70a36e8041"
+  },
+  {
+   "name": "ripgrep",
+   "version": "16.0.0-r0",
+   "from": "community",
+   "sha256": "a0c58baf1c1ee0997fa908efb228d8e78796acf6f8ebbb50b6b4c99face5b2f8",
+   "size": 1311770,
+   "license": "MIT OR Unlicense",
+   "origin": "ripgrep",
+   "commit": "9f21758db612b50856b9ce3feb2d106dda4db116"
+  },
+  {
+   "name": "scanelf",
+   "version": "1.3.11-r0",
+   "from": "main",
+   "sha256": "1601b6684a4a1ebdf07e52a6b745db2d074f979d214875b4731b7a99f6209e9b",
+   "size": 32621,
+   "license": "GPL-2.0-only",
+   "origin": "pax-utils",
+   "commit": "b52be3442ea62ff9338745ccac4792fd4c57ab46"
+  },
+  {
+   "name": "sqlite",
+   "version": "3.54.1-r1",
+   "from": "main",
+   "sha256": "6246bee37e08d24b5eef412e81244b94379a7b1eb4556ee71b8c42a921fd90e2",
+   "size": 1215511,
+   "license": "blessing",
+   "origin": "sqlite",
+   "commit": "ddb607fc6a9760030870a64faf14e207f5aa8b4c"
+  },
+  {
+   "name": "sqlite-libs",
+   "version": "3.54.1-r1",
+   "from": "main",
+   "sha256": "97c40cf4465ab4fbbdf97c6863bf7c3f173568f81069cb79afa5a24fead60232",
+   "size": 968456,
+   "license": "blessing",
+   "origin": "sqlite",
+   "commit": "ddb607fc6a9760030870a64faf14e207f5aa8b4c"
+  },
+  {
+   "name": "ssl_client",
+   "version": "1.38.0-r13",
+   "from": "main",
+   "sha256": "2912d5be86b4f5ca3449eca690e1cd2c022f81fa4e8b3fd8e2a63d31ccd6de59",
+   "size": 5005,
+   "license": "GPL-2.0-only",
+   "origin": "busybox",
+   "commit": "4d62dac8d4f41291a4424ce7bc29773a53d72336"
+  },
+  {
+   "name": "tmux",
+   "version": "3.8a-r0",
+   "from": "main",
+   "sha256": "6655bd3b4e340ef13e082091ea9aa3d6717fdd64e9fac4c3e3f9480feacbb49b",
+   "size": 477601,
+   "license": "ISC",
+   "origin": "tmux",
+   "commit": "fbfb924d875660d63077f987f94ff884a2e83ed2"
+  },
+  {
+   "name": "tzdata",
+   "version": "2026f-r0",
+   "from": "main",
+   "sha256": "84cc1664fb8073fe187c143da78f2141d562802b6ddddb7cc1f717a7c2c5dc4f",
+   "size": 190912,
+   "license": "Public-Domain",
+   "origin": "tzdata",
+   "commit": "99b2eee03e7395355bbab078555618a88b3c47b9"
+  },
+  {
+   "name": "unzip",
+   "version": "6.0-r16",
+   "from": "main",
+   "sha256": "cafe4ba13af05713b32b8b221de3a327b7bc7d85a7ced5b8f621b715bb5b31e5",
+   "size": 111725,
+   "license": "custom",
+   "origin": "unzip",
+   "commit": "b7410ac718d5eeae21001de5cae9159f597bb517"
+  },
+  {
+   "name": "uv",
+   "version": "0.13.17-r0",
+   "from": "community",
+   "sha256": "e3223c39b8c875a6d035c22cc10cac1b6a0a193b5d68e682d5bb601a79e9ab15",
+   "size": 14035161,
+   "license": "Apache-2.0 OR MIT",
+   "origin": "uv",
+   "commit": "35563fc51959c983fa6509a611135350138e2469"
+  },
+  {
+   "name": "vim",
+   "version": "9.2.1547-r0",
+   "from": "community",
+   "sha256": "cdf78e1400739ff1606b4845ef21ec794612f76038579ff2810d5fc4639efb52",
+   "size": 1817532,
+   "license": "Vim",
+   "origin": "vim",
+   "commit": "fcf33d8190bf2250c250b723a056ef6e940fd191"
+  },
+  {
+   "name": "vim-common",
+   "version": "9.2.1547-r0",
+   "from": "community",
+   "sha256": "ba4b4e8ed167c47a363c62aa419c79de5c5b585534964d7a27814705c64c152e",
+   "size": 8509014,
+   "license": "Vim",
+   "origin": "vim",
+   "commit": "fcf33d8190bf2250c250b723a056ef6e940fd191"
+  },
+  {
+   "name": "wget",
+   "version": "1.25.0-r3",
+   "from": "main",
+   "sha256": "2f4be8b3abec72a05fc869839a14d470f9dff9eab19594fd66e7e6ba5f7391d7",
+   "size": 214278,
+   "license": "GPL-3.0-or-later WITH OpenSSL-Exception",
+   "origin": "wget",
+   "commit": "7a02ccbc115c031eddb5836df5ed9bf41fb3bd8a"
+  },
+  {
+   "name": "xxd",
+   "version": "9.2.1547-r0",
+   "from": "community",
+   "sha256": "b3f7ce8288c52f90d4c76be8d93b5901acbc9fd1df69b49fb973762c78cc3cde",
+   "size": 9983,
+   "license": "Vim",
+   "origin": "vim",
+   "commit": "fcf33d8190bf2250c250b723a056ef6e940fd191"
+  },
+  {
+   "name": "xz-libs",
+   "version": "5.8.5-r0",
+   "from": "main",
+   "sha256": "a4272e14f6e9001e56e0dce8bb5bb942f9d290d96aafa4cc61f78e9871e431b8",
+   "size": 136533,
+   "license": "GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later",
+   "origin": "xz",
+   "commit": "9d880e4d52b41141cc81ecd3e4ad39d7eb607923"
+  },
+  {
+   "name": "zip",
+   "version": "3.0-r13",
+   "from": "main",
+   "sha256": "c71371db5e190cca2d784c424035f1e6700230fa335d9cbe82986979475e9aed",
+   "size": 195562,
+   "license": "Info-ZIP",
+   "origin": "zip",
+   "commit": "14226268fa7d58f8faa74d8971ce1503959b8345"
+  },
+  {
+   "name": "zlib",
+   "version": "1.4-r0",
+   "from": "main",
+   "sha256": "42bd00bbe3036852f455f73ba7a1918a46d9825951cf6659788fc95dcedabc82",
+   "size": 56137,
+   "license": "Zlib",
+   "origin": "zlib",
+   "commit": "b2950bb0ed4be3c96c018350a4d1848316bf211c"
+  },
+  {
+   "name": "zstd-libs",
+   "version": "1.6.0-r1",
+   "from": "main",
+   "sha256": "21bcb8555a663da8696127acc013cbe178d48a37210fb9c154b787ce7f36b134",
+   "size": 342016,
+   "license": "BSD-3-Clause OR GPL-2.0-or-later",
+   "origin": "zstd",
+   "commit": "feb6f46f38c5a25cb9b9cebb594733e9edea6be1"
+  }
+ ]
+}

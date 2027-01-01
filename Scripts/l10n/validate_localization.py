@@ -29,14 +29,14 @@ REQUIRED_LOCALES = [
 REQUIRED_TABLES = [
     "Common", "Chat", "Dots", "Checkpoints", "Voice",
     "Intelligence", "Health", "Vault", "Settings",
-    "Errors", "Accessibility", "AppShortcuts",
+    "Errors", "Accessibility", "AppShortcuts", "Keyboard", "Personal", "Web", "StarMesh", "Computer", "Providers",
 ]
 
 TABLE_CASE_MAP = {
     "common": "Common", "chat": "Chat", "dots": "Dots", "checkpoints": "Checkpoints",
     "voice": "Voice", "intelligence": "Intelligence", "health": "Health", "vault": "Vault",
     "settings": "Settings", "errors": "Errors", "accessibility": "Accessibility",
-    "appShortcuts": "AppShortcuts",
+    "appShortcuts": "AppShortcuts", "keyboard": "Keyboard", "personal": "Personal", "web": "Web", "mesh": "StarMesh", "computer": "Computer", "providers": "Providers",
 }
 
 SPEC_PAT = re.compile(r"%(?:\d+\$)?(?:lld|ld|d|f|@)")
@@ -154,6 +154,8 @@ def main() -> int:
 
         for m in call_pat.finditer(src):
             _, key, tbl_case = m.group(1), m.group(2), m.group(3)
+            if "\\(" in key:  # Put together at run time.
+                continue
             tbl = TABLE_CASE_MAP.get(tbl_case)
             if not tbl:
                 errors.append(f"{rel}: unknown L10nTable '.{tbl_case}' for key '{key}'")

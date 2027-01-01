@@ -14,6 +14,7 @@ func label(_ title: String, _ role: TideTheme.TypeRole, color: TideTheme.Pigment
 final class GlyphButton: PressFeedbackButton {
     init(_ symbol: String, _ name: String, circle: Bool = false, primary: Bool = false, action: @escaping () -> Void) {
         super.init(frame: .zero)
+        iconName = symbol
         let diameter = circle ? TideTheme.circle : TideTheme.hit
         let config = UIImage.SymbolConfiguration(pointSize: primary ? 18 : (circle ? 21 : 19), weight: primary ? .medium : .light)
         if #unavailable(iOS 26) { setImage(glyph(symbol,withConfiguration:config),for:.normal) }
@@ -21,7 +22,7 @@ final class GlyphButton: PressFeedbackButton {
         backgroundColor = circle ? (primary ? TideTheme.ink.color : TideTheme.button.color) : .clear
         layer.cornerRadius = diameter / 2
         if #available(iOS 26, *) {
-            var glass: UIButton.Configuration = primary ? .prominentGlass() : .glass()
+            var glass: UIButton.Configuration = primary ? .prominentGlass().typed : .glass().typed
             glass.cornerStyle = .capsule
             glass.image = glyph( symbol, withConfiguration: config)
             glass.baseForegroundColor = primary ? TideTheme.paper.color : TideTheme.ink.color
@@ -39,6 +40,15 @@ final class GlyphButton: PressFeedbackButton {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+}
+
+extension UIViewController {
+    /// The controller whose view covers everything around this one.
+    var outermost: UIViewController {
+        var top = self
+        while let parent = top.parent, parent.viewIfLoaded?.window === viewIfLoaded?.window { top = parent }
+        return top
+    }
 }
 
 extension UIView {
@@ -61,8 +71,8 @@ extension UIView {
 
 func glyph(_ name:String, withConfiguration configuration:UIImage.Configuration? = nil) -> UIImage? {
     if name == "dot.journal" { return DotJournalGlyph.image(configuration: configuration) }
-    if let asset = UIImage(named:"vx-"+name) { return asset.withRenderingMode(.alwaysTemplate) }
-    return UIImage(systemName:name,withConfiguration:configuration)
+    // Without a wish the drawing keeps the 24 points of its grid.
+    return UIImage(icon:name,withConfiguration:configuration ?? UIImage.SymbolConfiguration(pointSize:20))?.named(name)
 }
 
 enum DotJournalGlyph {
@@ -141,12 +151,32 @@ func glassMaterial(interactive:Bool = false) -> UIVisualEffect? {
     return UIBlurEffect(style:.systemMaterial)
 }
 
+extension UIVisualEffectView {
+    /// Shapes the glass itself. Clipping the view would cut off the edge and
+    /// the shadow that the system draws around its glass.
+    func roundGlass(_ radius:CGFloat) {
+        if #available(iOS 26,*) { cornerConfiguration = .uniformCorners(radius:.fixed(radius)) }
+        else {
+            clipsToBounds = true
+            layer.cornerCurve = .continuous
+            layer.cornerRadius = radius
+        }
+    }
+}
+
 /// Dot’s navigation mark stays legible in monochrome, even in a tinted sidebar.
 @MainActor enum DotMark {
-    static let image:UIImage = {
-        UIGraphicsImageRenderer(size:CGSize(width:22,height:22)).image { renderer in
+    static let image = draw(solid:false)
+    /// The same face filled in, with the eyes left open.
+    static let solid = draw(solid:true)
+    /// As large and as thin as the icons of a list.
+    static let row = draw(solid:false,side:29,line:1.7)
+
+    private static func draw(solid:Bool,side:CGFloat = 22,line:CGFloat = 1.8) -> UIImage {
+        UIGraphicsImageRenderer(size:CGSize(width:side,height:side)).image { renderer in
             let c = renderer.cgContext
-            c.setLineWidth(1.8)
+            c.scaleBy(x:side / 22,y:side / 22)
+            c.setLineWidth(line * 22 / side)
             c.setLineJoin(.round)
             c.setLineCap(.round)
             c.move(to:CGPoint(x:7,y:3.8))
@@ -157,32 +187,52 @@ func glassMaterial(interactive:Bool = false) -> UIVisualEffect? {
             c.addCurve(to:.init(x:2.7,y:11),control1:.init(x:3,y:18.7),control2:.init(x:0.5,y:14.3))
             c.addCurve(to:.init(x:7,y:3.8),control1:.init(x:0.5,y:7.7),control2:.init(x:3,y:3.3))
             c.closePath()
-            c.strokePath()
+            c.drawPath(using:solid ? .fillStroke : .stroke)
+            if solid { c.setBlendMode(.clear) }
             for x:CGFloat in [8.25,13.75] {
                 c.move(to:.init(x:x,y:10))
                 c.addLine(to:.init(x:x,y:12))
                 c.strokePath()
             }
         }.withRenderingMode(.alwaysTemplate)
-    }()
+    }
 }
 
-@MainActor func styleSearch(_ field:UISearchTextField) {
-    let icon = UIImageView(image:UIImage(systemName:"magnifyingglass",withConfiguration:UIImage.SymbolConfiguration(pointSize:15,weight:.medium)))
-    icon.contentMode = .center; icon.tintColor = TideTheme.secondary.color
-    icon.frame = CGRect(x:0,y:0,width:24,height:18)
-    field.leftView = icon; field.leftViewMode = .always
+/// Room for the lens: level with the text, inset so it clears the round end of the field.
+private final class SearchLens:UIView {
+    private let icon:UIImageView
+    init(_ icon:UIImageView) {
+        self.icon = icon
+        super.init(frame:CGRect(x:0,y:0,width:44,height:24))
+        isUserInteractionEnabled = false
+        addSubview(icon)
+    }
+    required init?(coder:NSCoder) { fatalError() }
+    override var intrinsicContentSize:CGSize { CGSize(width:44,height:24) }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        icon.frame = CGRect(x:effectiveUserInterfaceLayoutDirection == .rightToLeft ? 8 : bounds.width - 27,y:bounds.midY - 9.5,width:19,height:19)
+    }
+}
+
+@MainActor func styleSearch(_ field:UISearchTextField,radius:CGFloat = 22) {
+    // The lens is as tall as the capitals beside it and drawn as thin as their strokes.
+    let icon = UIImageView(image:glyph("magnifyingglass"))
+    icon.contentMode = .scaleAspectFit; icon.tintColor = TideTheme.secondary.color
+    let lens = SearchLens(icon)
+    field.leftView = lens; field.leftViewMode = .always
     field.borderStyle = .none
     field.backgroundColor = .clear
     let material = UIVisualEffectView(effect:glassMaterial(interactive:true)); material.isUserInteractionEnabled = false
     field.insertSubview(material,at:0); material.translatesAutoresizingMaskIntoConstraints = false; material.pinEdges(to:field)
-    material.clipsToBounds = true; material.layer.cornerRadius = TideTheme.compactComposerRadius
+    material.roundGlass(radius)
     applyInputSurface(material, traits:field.traitCollection)
     field.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (field:UISearchTextField,_:UITraitCollection) in applyInputSurface(material,traits:field.traitCollection) }
 }
 
 /// Shared layout for empty rooms, failed requests and an initial load.
 final class WorkspaceState:UIView {
+    private(set) var incognito:IncognitoIntro?
     init(_ symbol:String,_ title:String,_ detail:String,loading:Bool = false,start:(()->Void)? = nil,retry:(()->Void)? = nil) {
         super.init(frame:.zero)
         let stack = UIStackView()
@@ -208,33 +258,28 @@ final class WorkspaceState:UIView {
             stack.trailingAnchor.constraint(equalTo:content.trailingAnchor,constant:-28)
         ])
         if symbol == "temporary" {
-            let heading = label(title,.prompt)
-            let mark = NSTextAttachment()
-            mark.image = TemporaryChat.symbol
-            let font = UIFontMetrics(forTextStyle:.title1).scaledFont(for:.systemFont(ofSize:31,weight:.semibold))
-            let size = font.pointSize * 0.93
-            mark.bounds = CGRect(x:0,y:(font.capHeight-size)/2,width:size,height:size)
-            let line = NSMutableAttributedString(attachment:mark)
-            line.append(NSAttributedString(string:" " + L10n.string(title, table: .common)))
-            heading.attributedText = line
-            heading.font = font
-            heading.textAlignment = .center
-            heading.accessibilityTraits.insert(.header)
-            heading.accessibilityLabel = L10n.string(title, table: .common)
-            stack.addArrangedSubview(heading)
-            let privacy = label(detail,.caption,color:TideTheme.reply)
-            privacy.textAlignment = .center
-            privacy.font = .preferredFont(forTextStyle:.subheadline)
-            stack.addArrangedSubview(privacy)
-            privacy.widthAnchor.constraint(lessThanOrEqualToConstant:360).isActive = true
+            let intro = IncognitoIntro(title,detail) {
+                if let url = URL(string:"https://veloxity.si/legal/privacy") { UIApplication.shared.open(url) }
+            }
+            stack.addArrangedSubview(intro)
+            incognito = intro
             return
         }
-        let mark = UIImageView(image:title == "Say hello to Dot" ? BotProfile.current.avatar(size:38) : glyph(symbol)); mark.tintColor = TideTheme.ink.color
-        mark.contentMode = .scaleAspectFit; stack.addArrangedSubview(mark)
-        mark.heightAnchor.constraint(equalToConstant:38).isActive = true
-        mark.widthAnchor.constraint(equalTo:mark.heightAnchor).isActive = true
+        let drawing = InkSketch.kind(for:symbol)
+        let mark:UIView
+        if let drawing { mark = InkSketch(drawing,side:104) } else {
+            let image = UIImageView(image:glyph(symbol))
+            image.tintColor = TideTheme.ink.color
+            image.contentMode = .scaleAspectFit
+            image.heightAnchor.constraint(equalToConstant:38).isActive = true
+            image.widthAnchor.constraint(equalTo:image.heightAnchor).isActive = true
+            mark = image
+        }
+        stack.addArrangedSubview(mark)
         stack.setCustomSpacing(16,after:mark)
-        let headline = label(title,.prompt); headline.textAlignment = .center; headline.accessibilityTraits.insert(.header)
+        let headline = label(title,.prompt)
+        if drawing != nil { headline.font = TideTheme.serif(24,.regular,.title2) }
+        headline.textAlignment = .center; headline.accessibilityTraits.insert(.header)
         stack.addArrangedSubview(headline)
         if !detail.isEmpty {
             let description = label(detail,.caption,color:TideTheme.reply)
@@ -242,12 +287,10 @@ final class WorkspaceState:UIView {
             stack.addArrangedSubview(description)
         }
         if let start {
-            mark.preferredSymbolConfiguration = .init(hierarchicalColor:TideTheme.controlAccent.color)
-            var config = UIButton.Configuration.tideGlass(primary:true)
+            var config = UIButton.Configuration.filled().typed
+            config.cornerStyle = .capsule
             config.title = L10n.string("Start a chat", table: .common)
-            config.image = UIImage(systemName:"square.and.pencil")
-            config.imagePadding = 8
-            config.contentInsets = .init(top:12,leading:18,bottom:12,trailing:18)
+            config.contentInsets = .init(top:12,leading:20,bottom:12,trailing:20)
             config.baseForegroundColor = TideTheme.paper.color
             config.baseBackgroundColor = TideTheme.ink.color
             stack.setCustomSpacing(18,after:stack.arrangedSubviews.last!)
@@ -257,8 +300,8 @@ final class WorkspaceState:UIView {
             let activity = UIActivityIndicatorView(style:.medium); stack.addArrangedSubview(activity); activity.startAnimating()
         }
         if let retry {
-            var config = UIButton.Configuration.gray()
-            if #available(iOS 26,*) { config = .glass() }
+            var config = UIButton.Configuration.gray().typed
+            if #available(iOS 26,*) { config = .glass().typed }
             config.title = L10n.string("Retry", table: .common)
             config.image = glyph("retry")
             config.imagePadding = 8
@@ -274,9 +317,9 @@ final class WorkspaceState:UIView {
 extension UIButton.Configuration {
     static func tideGlass(primary:Bool = false) -> Self {
         if #available(iOS 26.0,*), !UIAccessibility.isReduceTransparencyEnabled {
-            return primary ? .prominentGlass() : .glass()
+            return primary ? .prominentGlass().typed : .glass().typed
         }
-        var result = primary ? Self.filled() : .tinted()
+        var result = primary ? Self.filled().typed : .tinted().typed
         result.cornerStyle = .capsule
         result.baseBackgroundColor = primary ? TideTheme.controlAccent.color : TideTheme.button.color
         if !primary { result.background.backgroundColor = TideTheme.button.color }

@@ -164,7 +164,7 @@ import NaturalLanguage
     }
 
     private static func matches(_ entries: [Entry], _ query: String) throws -> [Int] {
-        let keywords = ConversationalTurnAnalyzer.extractTopicKeywords(query)
+        let keywords = DotContext.extractKeywords(query)
         let sourceTerms = keywords.isEmpty ? terms(query).split(separator: " ").map(String.init) : keywords.sorted()
         let expression = sourceTerms.prefix(16).map {
             "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""

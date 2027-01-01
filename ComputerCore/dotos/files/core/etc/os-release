@@ -1,0 +1,5 @@
+NAME="Dot OS"
+ID=dotos
+ID_LIKE=alpine
+VERSION_ID=1.0.0
+PRETTY_NAME="Dot OS 1.0"

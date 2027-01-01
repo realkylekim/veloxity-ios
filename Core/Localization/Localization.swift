@@ -16,6 +16,12 @@ enum L10nTable: String, CaseIterable, Sendable {
     case errors = "Errors"
     case accessibility = "Accessibility"
     case appShortcuts = "AppShortcuts"
+    case keyboard = "Keyboard"
+    case personal = "Personal"
+    case web = "Web"
+    case mesh = "StarMesh"
+    case computer = "Computer"
+    case providers = "Providers"
 }
 
 // MARK: - Supported Locales & BCP 47 Resolution
@@ -262,6 +268,13 @@ enum L10n {
         date.formatted(Date.FormatStyle(date: dateStyle, time: timeStyle, locale: AppLocalePreferences.shared.formattingLocale))
     }
 
+    static func time(_ date: Date) -> String { Self.date(date, dateStyle: .omitted) }
+
+    /// `format` for values that are already in a list.
+    static func filled(_ key: String, table: L10nTable = .common, _ values: [CVarArg]) -> String {
+        String(format: string(key, table: table), locale: AppLocalePreferences.shared.formattingLocale, arguments: values)
+    }
+
     static func relativeDate(_ date: Date, relativeTo reference: Date = Date()) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = AppLocalePreferences.shared.formattingLocale
@@ -273,8 +286,9 @@ enum L10n {
         value.formatted(IntegerFormatStyle<Int>(locale: AppLocalePreferences.shared.formattingLocale))
     }
 
+    /// Whole numbers only: a tail of decimals changes its length with every step and makes the line jump.
     static func percent(_ fraction: Double) -> String {
-        fraction.formatted(FloatingPointFormatStyle<Double>.Percent(locale: AppLocalePreferences.shared.formattingLocale))
+        fraction.formatted(FloatingPointFormatStyle<Double>.Percent(locale: AppLocalePreferences.shared.formattingLocale).precision(.fractionLength(0)).rounded(rule: .down))
     }
 
     static func currency(_ amount: Decimal, code: String) -> String {

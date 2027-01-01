@@ -1,0 +1,12 @@
+# Optional local model; downloaded by the pinned setup command in README.md.
+App/CompanionAssets/CompanionWhisper.bin
+
+# Purchased Character Creator sources and generated device payload stay local.
+SourceAssets/Yuna/
+App/CompanionAssets/Yuna*.bin
+App/CompanionAssets/YunaMaps/
+App/CompanionAssets/Yuna.json
+Avatar/__pycache__/
+
+# Locally generated from the owner's PMX files. No source models in Git.
+App/CompanionAssets/Characters/

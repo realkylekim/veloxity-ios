@@ -55,11 +55,32 @@ struct ChatAttachments:Sendable {
         return bytes
     }
 
+    /// Upright size from the header alone. The file is mapped, not decoded, so
+    /// a row can take its final height while it is being laid out.
+    func proportions(of file:LocalAttachment) -> CGSize? {
+        guard let bytes = try? read(file),
+              let source = CGImageSourceCreateWithData(bytes as CFData,[kCGImageSourceShouldCache:false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+              let width = props[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = props[kCGImagePropertyPixelHeight] as? CGFloat, width > 0, height > 0 else { return nil }
+        let sideways = (props[kCGImagePropertyOrientation] as? Int ?? 1) > 4
+        return sideways ? CGSize(width:height,height:width) : CGSize(width:width,height:height)
+    }
+
     // Reuse the same scoped, size-limited reader for sent photos and uploads.
     // A missing local copy stays a file button until the user opens it.
     func thumbnail(_ file:LocalAttachment, pixels:Int) async -> CGImage? {
         guard !Task.isCancelled, let bytes = try? read(file) else { return nil }
         return await DraftImageDecoder.shared.decode(bytes,pixels:pixels)
+    }
+
+    /// The file of a picture that moves.
+    func moving(_ file:LocalAttachment) -> Data? {
+        guard file.mime.lowercased() == "image/gif" || file.name.lowercased().hasSuffix(".gif"),
+              let bytes = try? read(file), bytes.starts(with:Data("GIF8".utf8)),
+              let source = CGImageSourceCreateWithData(bytes as CFData,[kCGImageSourceShouldCache:false] as CFDictionary),
+              CGImageSourceGetCount(source) > 1 else { return nil }
+        return bytes
     }
 
     private static func jpeg(_ bytes:Data) throws -> Data {
@@ -118,7 +139,17 @@ struct ChatAttachments:Sendable {
 struct ChatAPI {
     let session:URLSession
     let host:URL
-    init(session:URLSession = .shared, host:URL = Service.chat) { self.session = session; self.host = host }
+    init(session:URLSession = .guarded, host:URL = Service.chat) { self.session = session; self.host = host }
+    /// The kind of device, so someone can tell their sign-ins apart. Nothing that identifies it.
+    private static let agent:String = {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        var system = utsname()
+        uname(&system)
+        let hardware = withUnsafeBytes(of:&system.machine) { bytes in String(decoding:bytes.prefix { $0 != 0 },as:UTF8.self) }
+        let machine:String = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? hardware
+        let kind = ProcessInfo.processInfo.isiOSAppOnMac ? "Macintosh" : machine.hasPrefix("iPad") ? "iPad" : "iPhone"
+        return "Veloxity/\(version) (\(kind); iOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion))"
+    }()
     func request(_ path:String, method:String = "GET", body:Object? = nil) throws -> URLRequest {
         if IntelligencePolicy.current == .onDeviceOnly { throw HybridRuntime.needsCloud }
         // Apply the last verified region decision to background callers too,
@@ -132,6 +163,7 @@ struct ChatAPI {
         try ManagedAccess.current.apply(to:&request)
         request.httpMethod = method
         request.setValue("application/json",forHTTPHeaderField:"Accept")
+        request.setValue(Self.agent,forHTTPHeaderField:"User-Agent")
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject:body); request.setValue("application/json",forHTTPHeaderField:"Content-Type") }
         return request
     }
@@ -174,11 +206,12 @@ struct ChatAPI {
     }
     func json(_ path:String,_ method:String = "GET",_ body:Object? = nil) async throws -> Object {
         let data = try await checked(request(path,method:method,body:body))
+        if method == "POST", path == "auth/logout" { PrefixCache.purge(); Task { await LocalEngine.shared.forget(scope:nil) } }
         if data.isEmpty { return [:] }
         let value = try JSONSerialization.jsonObject(with:data)
         return value as? Object ?? ["items":value]
     }
-    func chatRequest(_ turns:[LocalTurn],instruction:String,temporary:Bool,attachments:ChatAttachments?,temperature:Double? = nil) throws -> URLRequest {
+    func chatRequest(_ turns:[LocalTurn],instruction:String,temporary:Bool,attachments:ChatAttachments?,dot:Bool = false) throws -> URLRequest {
         // Previously sent files were disclosed as filename-only. Never upload
         // older turns implicitly when sending a new message.
         var messages:[Object] = []
@@ -190,9 +223,6 @@ struct ChatAPI {
         guard latest.deviceOnly != true, latest.replyTo?.local != true, attachments?.owner != HybridRuntime.deviceSpace, attachments?.owner?.hasPrefix("direct-workspace-") != true else { throw HybridRuntime.needsCloud }
         var path = "chat/completions"
         var body:Object = ["model":"reason-1","stream":true]
-        if let temperature, latest.files.isEmpty {
-            body["temperature"] = (temperature * 100).rounded() / 100
-        }
         if latest.files.isEmpty {
             messages.append(["role":"user","content":latest.inferenceText])
         } else {
@@ -208,6 +238,10 @@ struct ChatAPI {
         body["messages"] = messages
         var req = try request(path,method:"POST",body:body)
         req.setValue("text/event-stream",forHTTPHeaderField:"Accept")
+        if dot {
+            req.setValue("1", forHTTPHeaderField:"X-Veloxity-Dot")
+            req.setValue("no-store", forHTTPHeaderField:"Cache-Control")
+        }
         if !latest.files.isEmpty {
             req.timeoutInterval = 95
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
@@ -220,21 +254,26 @@ struct ChatAPI {
         return req
     }
 
-    func stream(_ turns:[LocalTurn], instruction:String, temporary:Bool = false, attachments:ChatAttachments? = nil,
-                temperature:Double? = nil, event:@MainActor (Object)->Void) async throws {
-        var req = try chatRequest(turns,instruction:instruction,temporary:temporary,attachments:attachments,temperature:temperature)
+    func stream(_ turns:[LocalTurn], instruction:String, temporary:Bool = false, attachments:ChatAttachments? = nil, dot:Bool = false,
+                opened:((ShieldLine)->Void)? = nil, event:@MainActor (Object)->Void) async throws {
+        var req = try chatRequest(turns,instruction:instruction,temporary:temporary,attachments:attachments,dot:dot)
         if IntelligencePolicy.current == .automatic, HybridRuntime.ready { req.timeoutInterval = attachments?.owner != nil && turns.last?.files.isEmpty == false ? 45 : 25 }
+        // The models behind the account are other companies' too. Nothing private goes there as it was written.
+        guard let body = req.httpBody.flatMap({ try? JSONSerialization.jsonObject(with:$0) as? Object }) else { throw URLError(.cannotParseResponse) }
+        let covered = try await ShieldLine.cover(body,to:"Veloxity Cloud",id:AIPlace.cloud.id.provider,service:"cloud")
+        var line_ = covered.1
+        req.httpBody = try JSONSerialization.data(withJSONObject:covered.0); opened?(line_)
         try Task.checkCancellation()
         let (bytes,response) = try await bytes(req)
         if let code = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
             var body = Data(); for try await b in bytes { body.append(b); if body.count > 64000 { break } }; try validate(response,data:body)
         }
-        var finished = false
+        var finished = false, ended = false
         for try await line in bytes.lines where line.hasPrefix("data:") {
             try Task.checkCancellation()
             let payload = line.dropFirst(5).trimmingCharacters(in:.whitespaces)
-            if payload == "[DONE]" { return }
-            guard let record = try? JSONSerialization.jsonObject(with:Data(payload.utf8)) as? Object else { continue }
+            if payload == "[DONE]" { ended = true; break }
+            guard var record = try? JSONSerialization.jsonObject(with:Data(payload.utf8)) as? Object else { continue }
             if let error = record["error"] as? Object {
                 let status = error["status"] as? Int ?? 0
                 let rawCode = (error["error_code"] as? String) ?? (error["code"] as? String)
@@ -247,10 +286,15 @@ struct ChatAPI {
                let reason = choice["finish_reason"] as? String, !reason.isEmpty {
                 finished = true
             }
+            if var choices = record["choices"] as? [Object], var delta = choices.first?["delta"] as? Object, let text = delta["content"] as? String {
+                delta["content"] = try line_.feed(text); choices[0]["delta"] = delta; record["choices"] = choices
+            }
             await event(record)
         }
+        let rest = line_.finish()
+        if !rest.isEmpty { await event(["choices":[["delta":["content":rest]]]]) }
         try Task.checkCancellation()
-        guard finished else { throw URLError(.networkConnectionLost) }
+        guard finished || ended else { throw URLError(.networkConnectionLost) }
     }
     func upload(_ file:DraftFile,parent:String? = nil) async throws {
         var req = try request("files/items",method:"POST")
@@ -297,7 +341,17 @@ struct LocalTurn:Codable,Equatable {
     // A missing time in an older archive must stay unknown.
     var at: Int64? = Int64(Date().timeIntervalSince1970 * 1000)
     var failed: Bool? = nil
+    // Decoded pre-isolation turns have no version. Keep them in the archive,
+    // but never reuse a transcript generated with workspace-wide instructions.
+    var dialogueVersion: Int? = 1
     var reaction: String?
+    /// Dot's own reaction to a message from the person. Never set by a tap.
+    var dotReaction: String?
+    /// Tasks this message handed out or reports on, in a project.
+    var errands: [UUID]?
+    /// What was done for this answer, and what it was read from.
+    var acts: [TurnAct]?
+    var sources: [TurnSource]?
     static let reactions = ["❤️","👍","🔥","😂","😮","👎"]
 
     mutating func toggleReaction(_ emoji: String) {
@@ -343,6 +397,8 @@ struct LocalThread:Codable {
     var deleted:Date? = nil
     var original:Data? = nil
     var project:String? = nil
+    /// The part this conversation plays inside its project. Ordinary chats have none.
+    var desk:String? = nil
     var bot:Bool? = nil
     var memory:String? = nil
 }
@@ -372,10 +428,12 @@ final class ChatArchive {
     }
     var cachedPreferences:Object?
     var threads:[LocalThread]
+    /// The name of the folder that holds somebody's conversations.
+    static func key(_ user:String) -> String { SHA256.hash(data:Data(user.utf8)).map{String(format:"%02x",$0)}.joined() }
     init(user:String,base:URL? = nil) throws {
         owner = user
         let root = try base ?? FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
-        let key = SHA256.hash(data:Data(user.utf8)).map{String(format:"%02x",$0)}.joined()
+        let key = Self.key(user)
         folder = root.appendingPathComponent("Conversations/"+key,isDirectory:true)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.protectionKey:FileProtectionType.complete])
         if user == "device-only-workspace-v1" || user.hasPrefix("direct-workspace-") {
@@ -384,7 +442,7 @@ final class ChatArchive {
             values.isExcludedFromBackup = true
             try localFolder.setResourceValues(values)
         }
-        backup = ICloudBackup(folder:folder,eligible:base == nil && !user.hasPrefix("direct-workspace-") && ICloudBackup.production)
+        backup = ICloudBackup(folder:folder,eligible:base == nil && ICloudBackup.production)
         let file = folder.appendingPathComponent("threads.json")
         threads = FileManager.default.fileExists(atPath:file.path) ? try JSONDecoder().decode([LocalThread].self,from:Data(contentsOf:file)) : []
         backup?.schedule(changed:false)
@@ -403,23 +461,39 @@ final class ChatArchive {
     static let stored = Notification.Name("ChatArchive.threadStored")
     func store(_ thread:LocalThread) throws {
         guard volatileFiles == nil else { return }
-        try write(thread)
+        if try write(thread) {
+            PrefixCache.purge(scope: thread.id.uuidString)
+            Task { await LocalEngine.shared.forget(scope:thread.id.uuidString) }
+        }
+        // Nothing may be left that could turn the stand-ins of a deleted conversation back.
+        if thread.deleted != nil { AIHub.forgetShield(thread.id) }
         backup?.schedule()
         // Post after releasing writeLock. A visible editor can close itself or
         // save its draft in response. Scope observers by archive directory.
         NotificationCenter.default.post(name:Self.stored,object:self,userInfo:["thread":thread])
     }
-    private func write(_ thread:LocalThread) throws {
-        if volatileFiles != nil { return  }
+    // Return an invalidation decision only after the protected write commits.
+    // Appending turns and changing presentation metadata keep a valid prefix.
+    private func write(_ thread:LocalThread) throws -> Bool {
+        if volatileFiles != nil { return false }
         Self.writeLock.lock()
         defer { Self.writeLock.unlock() }
         let url = folder.appendingPathComponent("threads.json")
         let latest = try latestThreads()
+        var invalidate = thread.locked == true || thread.deleted != nil
         if let saved = latest.first(where: { $0.id == thread.id }) {
             let known = threads.first { $0.id == thread.id }
             guard known?.deleted == saved.deleted, known?.updated == saved.updated else {
                 throw ChatFault(status:409,message:L10n.string("errors.chat_api.this_conversation_changed_reopen_it", table: .errors))
             }
+            invalidate = invalidate || saved.instruction != thread.instruction || saved.memory != thread.memory ||
+                saved.turns.count > thread.turns.count || zip(saved.turns,thread.turns).contains { before, after in
+                    // The local stream saves an empty assistant turn before prefill.
+                    // Filling that placeholder retains every previously stored token.
+                    let filled = before.role == "assistant" && before.content.isEmpty
+                    return before.id != after.id || before.role != after.role || before.replyTo != after.replyTo ||
+                        (!filled && before.content != after.content)
+                }
         }
         var next = latest.filter{$0.id != thread.id}; next.insert(thread,at:0)
         try JSONEncoder().encode(next).write(to:url,options:[.atomic,.completeFileProtection])
@@ -427,6 +501,7 @@ final class ChatArchive {
         // changed on disk while its original copy is still being edited.
         threads.removeAll { $0.id == thread.id }
         threads.insert(thread,at:0)
+        return invalidate
     }
     // Drafts are local to this account. They never enter an export or vault sync.
     private func draftURL(_ id:UUID) -> URL {
@@ -440,22 +515,27 @@ final class ChatArchive {
     func saveDraft(_ text:String,for id:UUID) throws {
         if volatileFiles != nil { return  }
         let url = draftURL(id)
-        if text.isEmpty {
-            if FileManager.default.fileExists(atPath:url.path) { try FileManager.default.removeItem(at:url) }
-        } else {
-            try Data(text.utf8).write(to:url,options:[.atomic,.completeFileProtection])
+        let changed = try Self.writeLock.withLock {
+            if text.isEmpty {
+                guard FileManager.default.fileExists(atPath:url.path) else { return false }
+                try FileManager.default.removeItem(at:url)
+            } else {
+                try Data(text.utf8).write(to:url,options:[.atomic,.completeFileProtection])
+            }
+            return true
         }
+        if changed,backup?.includes(.drafts) == true { backup?.schedule() }
     }
-    func appending(_ text:String, files:[DraftFile], to thread:LocalThread?,plugin:String? = nil, lesson:String? = nil, replyTo:QuotedReply? = nil) throws -> LocalThread {
+    func appending(_ text:String, files:[DraftFile], to thread:LocalThread?,plugin:String? = nil, lesson:String? = nil, replyTo:QuotedReply? = nil, localPhoto:Bool = false) throws -> LocalThread {
         var created:[LocalAttachment] = []
         do {
             for file in files { created.append(try attach(file)) }
             let title = text.isEmpty ? created.first?.name ?? L10n.string("errors.chat_api.new_conversation", table: .errors) : text
-            var next = thread ?? LocalThread(title:String(title.prefix(56)))
+            var next = thread ?? LocalThread(title:text.isEmpty ? String(title.prefix(56)) : ConversationTitles.provisional(title))
             if thread == nil || (next.turns.isEmpty && next.permitsNaming == nil && (next.bot == true || next.title == L10n.string("errors.chat_api.new_conversation", table: .errors))) {
                 next.permitsNaming = true
             }
-            let local = owner == HybridRuntime.deviceSpace || owner?.hasPrefix("direct-workspace-") == true || HybridRuntime.requiresDevice || replyTo?.local == true
+            let local = localPhoto || owner == HybridRuntime.deviceSpace || owner?.hasPrefix("direct-workspace-") == true || HybridRuntime.requiresDevice || replyTo?.local == true
             next.turns.append(LocalTurn(role:"user",content:text,files:created,deviceOnly:local ? true : nil,plugin:plugin,replyTo:replyTo,lesson:lesson))
             if next.bot == true,plugin == nil {
                 let input = next.turns.last!
@@ -477,7 +557,14 @@ final class ChatArchive {
     func attach(_ file:DraftFile) throws -> LocalAttachment {
         let item = LocalAttachment(name:file.name,mime:file.mime,size:file.bytes.count)
         if volatileFiles != nil { volatileFiles?[item.id] = file.bytes; return item }
-        try file.bytes.write(to:folder.appendingPathComponent(item.id.uuidString),options:[.atomic,.completeFileProtection]); return item
+        var path = folder.appendingPathComponent(item.id.uuidString)
+        try file.bytes.write(to:path,options:[.atomic,.completeFileProtection])
+        if ICloudBackup.isModel(file.name) {
+            var flags = URLResourceValues()
+            flags.isExcludedFromBackup = true
+            try path.setResourceValues(flags)
+        }
+        return item
     }
     func export(_ file:LocalAttachment) throws -> URL {
         guard volatileFiles == nil else { throw CocoaError(.fileWriteNoPermission) }
@@ -515,6 +602,7 @@ extension LocalThread {
         // Retain partial legacy content, never replay an old, possibly cancelled request.
         turns.removeAll { $0.role == "assistant" && $0.failed == true && $0.excerpt.isEmpty }
         for i in turns.indices where turns[i].role == "assistant" && turns[i].failed == true {
+            turns[i].dialogueVersion = nil
             turns[i].failed = nil
             turns[i].replyError = nil
         }

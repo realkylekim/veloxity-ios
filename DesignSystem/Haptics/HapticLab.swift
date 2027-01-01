@@ -85,9 +85,7 @@ final class HapticLab: UIViewController {
         super.viewDidLoad()
         title = L10n.string("Haptic Lab", table: .common)
         view.backgroundColor = .systemBackground
-        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
-            self?.dismiss(animated: true)
-        })
+        navigationItem.rightBarButtonItem = UIBarButtonItem(icon: "xmark", L10n.string("Close", table: .common)) { [weak self] in self?.dismiss(animated: true) }
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "lab.close"
         let scroll = UIScrollView()
         view.install(scroll)
@@ -107,23 +105,21 @@ final class HapticLab: UIViewController {
             scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: readable.widthAnchor)
         ])
 
-        var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+        var config = UIButton.Configuration.plain().typed
         config.imagePlacement = .trailing
         config.imagePadding = 8
         config.contentInsets = .zero
         config.baseForegroundColor = .label
         config.titleTextAttributesTransformer = .init { attributes in
             var result = attributes
-            result.font = UIFont.preferredFont(forTextStyle: .title2)
+            result.font = UIFont.face(forTextStyle: .title2)
             return result
         }
         picker.configuration = config
         picker.contentHorizontalAlignment = .leading
-        picker.showsMenuAsPrimaryAction = true
         picker.accessibilityIdentifier = "lab.event"
         picker.titleLabel?.numberOfLines = 0
-        duration.font = .preferredFont(forTextStyle: .subheadline)
+        duration.font = .face(forTextStyle: .subheadline)
         duration.adjustsFontForContentSizeCategory = true
         duration.textColor = .secondaryLabel
         duration.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -153,7 +149,7 @@ final class HapticLab: UIViewController {
             let label = UILabel()
             label.text = (index == 0 ? "━  " : "┄  ") + L10n.string(name, table: .common)
             label.textColor = index == 0 ? accent : .secondaryLabel
-            label.font = .preferredFont(forTextStyle: .caption1)
+            label.font = .face(forTextStyle: .caption1)
             label.numberOfLines = 0
             label.adjustsFontForContentSizeCategory = true
             label.isAccessibilityElement = false
@@ -169,16 +165,16 @@ final class HapticLab: UIViewController {
         var preview: UIButton.Configuration
         var restore: UIButton.Configuration
         if #available(iOS 26, *) {
-            preview = .prominentGlass()
-            restore = .glass()
+            preview = .prominentGlass().typed
+            restore = .glass().typed
         } else {
-            preview = .filled()
-            restore = .tinted()
+            preview = .filled().typed
+            restore = .tinted().typed
         }
         preview.baseBackgroundColor = accent
         preview.baseForegroundColor = TideTheme.onAccent
         preview.title = L10n.string("Preview", table: .common)
-        preview.image = UIImage(systemName: "play.fill")
+        preview.image = UIImage(icon: "play.fill")
         preview.imagePadding = 8
         let canPreview = engine.supportsHaptics && DisplayOptions.haptics
         if !canPreview {
@@ -189,7 +185,7 @@ final class HapticLab: UIViewController {
         play.configuration = preview
         play.accessibilityIdentifier = "lab.preview"
         play.addAction(UIAction { [weak self] _ in self?.preview() }, for: .touchUpInside)
-        restore.image = UIImage(systemName: "arrow.counterclockwise")
+        restore.image = UIImage(icon: "arrow.counterclockwise")
         restore.baseForegroundColor = .label
         reset.configuration = restore
         reset.accessibilityLabel = L10n.string("accessibility.haptic_lab.reset_this_pattern", table: .accessibility)
@@ -202,19 +198,19 @@ final class HapticLab: UIViewController {
             let status = UILabel()
             status.text = L10n.string(!DisplayOptions.haptics ? "Haptics are off. Enable them in Settings to preview." : "This device can edit patterns but can’t play them.", table: .common)
             status.textColor = .secondaryLabel
-            status.font = .preferredFont(forTextStyle: .footnote)
+            status.font = .face(forTextStyle: .footnote)
             status.adjustsFontForContentSizeCategory = true
             status.numberOfLines = 0
             stack.addArrangedSubview(status)
         }
         for (index, adjustment) in adjustments.enumerated() {
             let label = UILabel(), value = UILabel()
-            label.font = .preferredFont(forTextStyle: .body)
+            label.font = .face(forTextStyle: .body)
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
             label.text = L10n.string(adjustment.name, table: .common)
             value.textColor = .secondaryLabel
-            value.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .monospacedDigitSystemFont(ofSize: 15, weight: .medium))
+            value.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .digits(ofSize: 15, weight: .medium))
             value.adjustsFontForContentSizeCategory = true
             value.textAlignment = .right
             value.setContentHuggingPriority(.required, for: .horizontal)
@@ -264,13 +260,14 @@ final class HapticLab: UIViewController {
             ("Health", "heart", [.waterTick,.pour,.waterGoal,.mealSaved,.placeSelected]),
             ("Voice", "waveform", [.voiceReady,.voiceListen,.voiceStop,.voiceInterrupt,.mute,.unmute,.voiceExit])
         ]
-        picker.menu = UIMenu(children: groups.map { title, symbol, events in
-            UIMenu(title: L10n.string(title, table: .common), image: UIImage(systemName: symbol), children: events.map { choice in
+        let menu = UIMenu(children: groups.map { title, symbol, events in
+            UIMenu(title: L10n.string(title, table: .common), image: UIImage(icon: symbol), children: events.map { choice in
                 UIAction(title: choice.title, state: event == choice ? .on : .off) { [weak self] _ in
                     self?.load(choice)
                 }
             })
         })
+        picker.unfold(turning: true) { menu }
         for (i, item) in adjustments.enumerated() {
             sliders[i].value = tuning[keyPath: item.key]
             updateValue(i)

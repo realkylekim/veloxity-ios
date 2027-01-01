@@ -1,0 +1,20 @@
+{
+  "weights": "https://huggingface.co/Zyphra/ZONOS3-Mini",
+  "revision": "2921b8821772b0bd10a04456863d21abf9d2f283",
+  "license": "Apache-2.0",
+  "sha256": {
+    "zac-keep2.gguf": "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd",
+    "steer.gguf": "6e8e3f86e89a09801ce083b9286f43263ec696acfaff72e25aca537aa9efa90c",
+    "backbone-ptq.gguf": "89a796dff3b3a21963943b32208400b59d15d9b7371542424c14f1476e3bf90e"
+  },
+  "source": "https://github.com/Zyphra/ZONOS3-Mini",
+  "sourceRevision": "77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74",
+  "sourceLicense": "MIT",
+  "voices": "assets/default_voices/*.embedding.npy",
+  "upstream": {
+    "gguf/backbone-ptq.gguf": "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec",
+    "lm/zonos3_mini/text_rows/pause_tokens_s5000.pt": "35868b0ff855081f3340a1c96644cfe9bf21b42935d9ed991ddd59ea0375e621",
+    "lm/zonos3_mini/text_rows/pause_tokens_s5000.json": "f36d39b35c35f7c367e947e0a4568d11bd14882e9b45515bdab2728c6abb44ac"
+  },
+  "modifications": "Xythera appended the 143 official FP16 phoneme, start and pause embedding rows and corresponding tokenizer metadata. Other tensors unchanged."
+}

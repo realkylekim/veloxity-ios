@@ -1,0 +1,14 @@
+menu "StarMesh Station"
+    config STATION_MODEL
+        string "Name of the board"
+        default "ESP32 board"
+    config STATION_BUTTON
+        int "Pin of the BOOT button (-1 when there is none)"
+        default 0 if IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3
+        default 9 if IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6
+        default -1
+    config STATION_LED
+        int "Pin of a plain light (-1 when there is none)"
+        default 2 if IDF_TARGET_ESP32
+        default -1
+endmenu

@@ -1,0 +1,106 @@
+{
+  "int4": {
+    "schema": 0,
+    "artifact_bytes": 119277653,
+    "ops": 210,
+    "base": "2749e4c0ae61ad9a22d46842ebe728724866208966dfc9336029ca04e09e4b8c",
+    "manifest": "c7f9e210c711bf4b39cf264044602c45bc911475bd6c2351fa3e59dc0959eca7",
+    "requested": "cpu",
+    "observed_placement": null,
+    "teacher_forced": {
+      "evaluated_tokens": 71,
+      "mae": 2.325236121533622,
+      "max_abs": 17.812747955322266,
+      "kl": 0.34688576242678615,
+      "top5_overlap": 0.6704225352112676,
+      "top1_match": 0.8028169014084507,
+      "ref_ppl": 10.916806460206207,
+      "ml_ppl": 12.07046153750423
+    },
+    "greedy_prefix": {
+      "english": 7,
+      "chinese": 0,
+      "code": 12,
+      "tool": 8,
+      "thinking": 12
+    }
+  },
+  "int8": {
+    "schema": 0,
+    "artifact_bytes": 172361813,
+    "ops": 210,
+    "base": "2749e4c0ae61ad9a22d46842ebe728724866208966dfc9336029ca04e09e4b8c",
+    "manifest": "12a1f946b92b7eda3cd9a276b9dfad5f3729929a3c4ca5436701466b71a77938",
+    "requested": "cpu",
+    "observed_placement": null,
+    "teacher_forced": {
+      "evaluated_tokens": 71,
+      "mae": 0.1486500744563593,
+      "max_abs": 1.4906892776489258,
+      "kl": 0.002161141920830377,
+      "top5_overlap": 0.9830985915492957,
+      "top1_match": 0.9859154929577465,
+      "ref_ppl": 10.916806460206207,
+      "ml_ppl": 11.009621707839889
+    },
+    "greedy_prefix": {
+      "english": 12,
+      "chinese": 12,
+      "code": 12,
+      "tool": 12,
+      "thinking": 12
+    }
+  },
+  "lut6": {
+    "schema": 0,
+    "artifact_bytes": 139212353,
+    "ops": 210,
+    "base": "2749e4c0ae61ad9a22d46842ebe728724866208966dfc9336029ca04e09e4b8c",
+    "manifest": "fd1962f51e8f9b91591c08d337d341ef5fafb981606d352b0190bdaa920ca311",
+    "requested": "cpu",
+    "observed_placement": null,
+    "teacher_forced": {
+      "evaluated_tokens": 71,
+      "mae": 2.920779699171093,
+      "max_abs": 24.923450469970703,
+      "kl": 0.663924445586199,
+      "top5_overlap": 0.5971830985915493,
+      "top1_match": 0.647887323943662,
+      "ref_ppl": 10.916806460206207,
+      "ml_ppl": 17.651157394063546
+    },
+    "greedy_prefix": {
+      "english": 7,
+      "chinese": 0,
+      "code": 12,
+      "tool": 0,
+      "thinking": 12
+    }
+  },
+  "sparse2of4": {
+    "schema": 0,
+    "artifact_bytes": 178997129,
+    "ops": 210,
+    "base": "2749e4c0ae61ad9a22d46842ebe728724866208966dfc9336029ca04e09e4b8c",
+    "manifest": "415a0c459875992abc452ef9ebf20482291ed60703e559ebb5db1fdf2d83d702",
+    "requested": "cpu",
+    "observed_placement": null,
+    "teacher_forced": {
+      "evaluated_tokens": 71,
+      "mae": 5.382670541884194,
+      "max_abs": 43.42598342895508,
+      "kl": 5.302808220233866,
+      "top5_overlap": 0.2056338028169014,
+      "top1_match": 0.056338028169014086,
+      "ref_ppl": 10.916806460206207,
+      "ml_ppl": 763.3165319156275
+    },
+    "greedy_prefix": {
+      "english": 0,
+      "chinese": 0,
+      "code": 0,
+      "tool": 0,
+      "thinking": 0
+    }
+  }
+}

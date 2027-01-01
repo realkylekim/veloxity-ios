@@ -34,7 +34,24 @@ struct WristEvent: Codable {
     let text:String?
 }
 
+/// A task on the phone's desk. Its answer is read separately, page by page.
+struct WristTask: Codable, Identifiable, Equatable {
+    let id:String
+    let title:String
+    let who:String
+    let state:String
+    var line:String?
+    let date:Date
+
+    var isOpen:Bool { state == "waiting" || state == "running" }
+}
+
 enum WristRequest: Codable {
+    case desk
+    case hand(String,UUID)
+    case answer(String,Int)
+    case act(String,String)
+    case follow(String,String,UUID)
     case inbox
     case portrait(String)
     case activity(String,String)
@@ -67,6 +84,9 @@ struct WristReply: Codable {
     var dots:[WristDot] = []
     var messages:[WristMessage] = []
     var events:[WristEvent]?
+    var tasks:[WristTask]?
+    /// The model on the phone only works while Veloxity is open there.
+    var held:Bool?
     var receipt:String?
     var text:String?
     var next:Int?

@@ -38,6 +38,27 @@ enum MemorySubsystemPriority: Int, Comparable, Sendable {
     }
 }
 
+/// Only the app's discretionary limits can be suspended. Keep raw telemetry
+/// intact for diagnostics, benchmark validity and critical shutdown.
+enum WorkloadHeat {
+    private static let deadline = OSAllocatedUnfairLock(initialState: TimeInterval.zero)
+
+    static func overrideForFiveMinutes() {
+        deadline.withLock { $0 = ProcessInfo.processInfo.systemUptime + 300 }
+    }
+
+    static func reset() { deadline.withLock { $0 = 0 } }
+
+    static func limits(_ state: ProcessInfo.ThermalState) -> Bool {
+        switch state {
+        case .nominal, .fair: return false
+        case .serious: return deadline.withLock { ProcessInfo.processInfo.systemUptime >= $0 }
+        case .critical: return true
+        @unknown default: return true
+        }
+    }
+}
+
 struct MemorySnapshot: Sendable, Equatable {
     let timestamp: Date
     let physicalMemoryBytes: UInt64
@@ -49,6 +70,8 @@ struct MemorySnapshot: Sendable, Equatable {
     let kernelPressure: MemoryPressureTier
     let thermalState: ProcessInfo.ThermalState
     let lowPowerMode: Bool
+
+    var heatLimited: Bool { WorkloadHeat.limits(thermalState) }
 
     /// Effective process Jetsam ceiling derived purely from live OS telemetry (footprint + remaining headroom).
     /// Never hardcoded; automatically expands on devices where `increased-memory-limit` is granted.
@@ -104,8 +127,8 @@ struct MemorySnapshot: Sendable, Equatable {
         }
         if thermalState.rawValue >= ProcessInfo.ThermalState.critical.rawValue {
             computed = max(computed, .critical)
-        } else if thermalState == .serious {
-            computed = max(computed, .warning)
+        } else if heatLimited {
+            computed = max(computed, .elevated)
         }
         return computed
     }
@@ -120,6 +143,9 @@ struct LLMMemoryPlan: Sendable, Equatable {
     let safetyReserveBytes: UInt64
     let estimatedTotalBytes: UInt64
     let reason: String?
+    /// How much of the weights goes to the GPU and stays in memory. Below 1 the
+    /// other layers are read from the mapped file, which iOS may drop and reread.
+    var gpuShare = 1.0
 }
 
 extension Notification.Name {
@@ -368,9 +394,9 @@ final class MemoryGovernor: @unchecked Sendable {
         #endif
 
         let usableForLLM = budgetPool > reserve ? (budgetPool - reserve) : 0
-        let constrained = snap.lowPowerMode || snap.thermalState.rawValue >= ProcessInfo.ThermalState.fair.rawValue || snap.tier >= .elevated
+        let constrained = snap.lowPowerMode || snap.tier >= .elevated
 
-        guard snap.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
+        guard snap.thermalState.rawValue < ProcessInfo.ThermalState.critical.rawValue else {
             return LLMMemoryPlan(
                 fits: false,
                 recommendedContext: 0,
@@ -389,6 +415,8 @@ final class MemoryGovernor: @unchecked Sendable {
         let minTotal = baseRequired &+ (UInt64(minContext) * kvBytesPerToken)
 
         guard usableForLLM >= minTotal else {
+            if let mapped = mappedPlan(weights: weightBytes, projector: projectorBytes, perToken: kvBytesPerToken,
+                                       minContext: minContext, usable: usableForLLM, reserve: reserve, snapshot: snap) { return mapped }
             return LLMMemoryPlan(
                 fits: false,
                 recommendedContext: 0,
@@ -403,8 +431,9 @@ final class MemoryGovernor: @unchecked Sendable {
 
         let kvBudget = usableForLLM - baseRequired
         let rawAffordableTokens = Int(min(UInt64(Int.max), kvBudget / max(1, kvBytesPerToken)))
-        let thermalScale: Double = constrained ? 0.55 : 1.0
-        let scaledTokens = Int(Double(rawAffordableTokens) * thermalScale)
+        // Context capacity follows actual headroom and the reserve. Heat
+        // changes admission and batch planning, never dialogue length.
+        let scaledTokens = rawAffordableTokens
         // Quantize context cleanly to power-of-two/1024 steps bounded by model's own trained context.
         let maxReasonable = min(max(512, modelTrainedContext), 16384)
         let clampedTokens = min(maxReasonable, max(minContext, (scaledTokens / 512) * 512))
@@ -444,10 +473,33 @@ final class MemoryGovernor: @unchecked Sendable {
         )
     }
 
+    /// A model larger than the free memory still runs when part of it stays in
+    /// the file. Every token reads all weights, so the whole model must be able to
+    /// sit in the file cache. Past that point it would read from storage all the time.
+    private func mappedPlan(weights: UInt64, projector: UInt64, perToken: UInt64, minContext: Int, usable: UInt64,
+                            reserve: UInt64, snapshot snap: MemorySnapshot) -> LLMMemoryPlan? {
+        guard weights > 0, projector == 0, snap.tier < .warning,
+              snap.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue,
+              Double(weights) <= Double(snap.physicalMemoryBytes) * 0.62 else { return nil }
+        let context = min(minContext * 2, 2048)
+        let scratch = max(weights / 16, snap.physicalMemoryBytes / 32) &+ UInt64(context) * perToken
+        guard usable > scratch else { return nil }
+        let room = usable - scratch
+        var share = min(1, Double(room) * 0.8 / Double(weights))
+        if snap.gpuRecommendedWorkingSetBytes > 0 {
+            share = min(share, Double(snap.gpuAvailableWorkingSetBytes) * 0.8 / Double(weights))
+        }
+        // A few layers on the GPU cost more in copies than they save.
+        if share < 0.2 { share = 0 }
+        return LLMMemoryPlan(fits: true, recommendedContext: context, recommendedBatch: 128,
+                             useGPUOffload: share > 0, useMemoryMapping: true, safetyReserveBytes: reserve,
+                             estimatedTotalBytes: UInt64(Double(weights) * share) &+ scratch, reason: nil, gpuShare: share)
+    }
+
     /// Checked periodically during token generation to stop cleanly before Jetsam kills the app.
     func shouldAbortActiveGeneration(snapshot provided: MemorySnapshot? = nil) -> Bool {
         let snap = provided ?? snapshot()
-        if snap.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return true }
+        if snap.thermalState.rawValue >= ProcessInfo.ThermalState.critical.rawValue { return true }
         if snap.kernelPressure >= .critical { return true }
         #if !targetEnvironment(simulator)
         if snap.availableHeadroomBytes > 0 {
@@ -487,7 +539,7 @@ final class MemoryGovernor: @unchecked Sendable {
     /// Dynamic ASR / Voice constraint flag replacing hardcoded RAM thresholds.
     var isVoiceConstrained: Bool {
         let snap = snapshot()
-        if snap.lowPowerMode || snap.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+        if snap.lowPowerMode || snap.heatLimited {
             return true
         }
         if snap.tier >= .warning {
@@ -536,6 +588,11 @@ final class MemoryGovernor: @unchecked Sendable {
     // MARK: - Mach VM Inspection
 
     private static func readTaskVMInfo() -> (footprint: UInt64, virtualSize: UInt64) {
+        let vm = processResidency()
+        return (vm.footprint,vm.virtualSize)
+    }
+
+    static func processResidency() -> (footprint: UInt64, virtualSize: UInt64, resident: UInt64) {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let kr: kern_return_t = withUnsafeMutablePointer(to: &info) { ptr in
@@ -543,7 +600,7 @@ final class MemoryGovernor: @unchecked Sendable {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), intPtr, &count)
             }
         }
-        guard kr == KERN_SUCCESS else { return (0, 0) }
-        return (UInt64(info.phys_footprint), UInt64(info.virtual_size))
+        guard kr == KERN_SUCCESS else { return (0, 0, 0) }
+        return (UInt64(info.phys_footprint), UInt64(info.virtual_size), UInt64(info.resident_size))
     }
 }

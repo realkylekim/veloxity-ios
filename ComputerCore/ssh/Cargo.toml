@@ -1,0 +1,20 @@
+[package]
+name = "vxssh"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+russh = { version = "0.67.1", default-features = false, features = ["ring", "rsa", "flate2", "key-encryption"] }
+russh-sftp = "4.0.0"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "fs", "io-util", "sync", "time", "macros"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

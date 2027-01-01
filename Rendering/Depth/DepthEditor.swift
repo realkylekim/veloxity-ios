@@ -52,6 +52,10 @@ private final class DepthGlass: UIVisualEffectView {
         }
     }
 
+    func stopSelectionAnimation() {
+        selection.layer.removeAllAnimations()
+    }
+
     // A single solid selection travels within the native glass, never a second glass pane.
     func select(_ target: CGRect, animated: Bool) {
         guard !target.isEmpty, target != selection.frame else { return }
@@ -105,9 +109,9 @@ final class DepthAdjustmentRow: UIView {
     init(name:String) {
         super.init(frame:.zero)
         title.text = name
-        title.font = UIFontMetrics(forTextStyle:.subheadline).scaledFont(for:.systemFont(ofSize:14,weight:.medium),maximumPointSize:21)
+        title.font = UIFontMetrics(forTextStyle:.subheadline).scaledFont(for:.face(ofSize:14,weight:.medium),maximumPointSize:21)
         title.textColor = UIColor(white:0.93,alpha:1)
-        value.font = UIFontMetrics(forTextStyle:.footnote).scaledFont(for:.monospacedDigitSystemFont(ofSize:13,weight:.semibold),maximumPointSize:20)
+        value.font = UIFontMetrics(forTextStyle:.footnote).scaledFont(for:.digits(ofSize:13,weight:.semibold),maximumPointSize:20)
         value.textColor = .white
         for label in [title,value] {
             label.adjustsFontForContentSizeCategory = true
@@ -244,7 +248,8 @@ private struct DepthToolTabs: View {
                         .toolbarVisibility(.visible,for:.tabBar)
                         .ignoresSafeArea(.container)
                 } label:{
-                    Label(tool.name,systemImage:tool.symbol)
+                    Image(icon:tool.symbol)
+                        .accessibilityLabel(Text(tool.name))
                         .accessibilityIdentifier("depth."+tool.id)
                 }
             }
@@ -289,6 +294,8 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
     private var rendered: UIImage?
     private var busy = false, dirty = false, saving = false, enlarged = false, comparing = false
     private var activeTool = 0
+    private var trackingTool: Int?
+    private let toolFeedback = UISelectionFeedbackGenerator()
     private var toolTabs: UIHostingController<DepthToolTabs>?
     private let selection = DepthSelection()
     private struct InspectorKey: Equatable {
@@ -336,7 +343,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         b.layer.cornerRadius = 22
         b.layer.borderColor = UIColor.white.withAlphaComponent(0.15).cgColor
         b.layer.borderWidth = 0.5
-        if let icon { b.setImage(UIImage(systemName: icon,withConfiguration: UIImage.SymbolConfiguration(pointSize: 17,weight: .medium)),for: .normal) }
+        if let icon { b.setImage(UIImage(icon: icon,withConfiguration: UIImage.SymbolConfiguration(pointSize: 17,weight: .medium)),for: .normal) }
         b.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             action(self)
@@ -372,13 +379,13 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
 
         save.setTitle(L10n.string("vault.depth_editor.save", table: .vault),for: .normal)
         save.setTitleColor(.black,for: .normal)
-        save.titleLabel?.font = .systemFont(ofSize: 15,weight: .semibold)
+        save.titleLabel?.font = .face(ofSize: 15,weight: .semibold)
 
         options.showsMenuAsPrimaryAction = true
-        undo.menu = UIMenu(children: [UIAction(title: L10n.string("vault.depth_editor.redo", table: .vault),image: UIImage(systemName: "arrow.uturn.forward")) { [weak self] _ in self?.restore(true) }])
+        undo.menu = UIMenu(children: [UIAction(title: L10n.string("vault.depth_editor.redo", table: .vault),image: UIImage(icon: "arrow.uturn.forward")) { [weak self] _ in self?.restore(true) }])
         notice.backgroundColor = UIColor.black.withAlphaComponent(0.84)
         notice.textAlignment = .center
-        notice.font = .systemFont(ofSize: 14,weight: .medium)
+        notice.font = .face(ofSize: 14,weight: .medium)
         notice.layer.cornerRadius = 20
         notice.clipsToBounds = true
         notice.numberOfLines = 2
@@ -415,13 +422,56 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             modeButtons.append(b)
             modes.contentView.addSubview(b)
         }
+        let scrub = UIPanGestureRecognizer(target: self, action: #selector(scrubTools(_:)))
+        scrub.maximumNumberOfTouches = 1
+        tools.addGestureRecognizer(scrub)
         for tool in DepthTool.allCases {
-            let b = segment(tool.id,tool.symbol,tool.name) { $0.chooseTool(tool.rawValue) }
+            let b = segment(tool.id,tool.symbol,tool.name,iconOnly:true) { $0.chooseTool(tool.rawValue) }
             toolButtons.append(b)
             tools.contentView.addSubview(b)
         }
         refresh()
         prepare()
+    }
+
+    // Preview the tool under the finger, but rebuild the inspector only on release.
+    @objc private func scrubTools(_ gesture: UIPanGestureRecognizer) {
+        guard let first = toolButtons.first, let last = toolButtons.last,
+              first.bounds.width > 0 else { return }
+        let x = min(last.center.x, max(first.center.x, gesture.location(in: tools.contentView).x))
+        let index = min(toolButtons.count - 1, Int(((x - first.center.x) / first.bounds.width).rounded()))
+        switch gesture.state {
+        case .began, .changed:
+            if trackingTool == nil {
+                tools.stopSelectionAnimation()
+                toolFeedback.prepare()
+            }
+            if trackingTool != index {
+                if (trackingTool ?? activeTool) != index { toolFeedback.selectionChanged() }
+                trackingTool = index
+                highlightTools(index)
+            }
+            var frame = toolButtons[index].frame
+            if !UIAccessibility.isReduceMotionEnabled { frame.origin.x = x - frame.width / 2 }
+            tools.select(frame, animated: false)
+        case .ended, .cancelled, .failed:
+            trackingTool = nil
+            let target = gesture.state == .ended ? index : activeTool
+            if target == activeTool {
+                highlightTools(activeTool)
+                tools.select(toolButtons[activeTool].frame, animated: true)
+            } else {
+                chooseTool(target)
+            }
+        default: break
+        }
+    }
+
+    private func highlightTools(_ selected: Int) {
+        for (index, button) in toolButtons.enumerated() {
+            button.accessibilityTraits = index == selected ? [.button, .selected] : .button
+            button.setNeedsUpdateConfiguration()
+        }
     }
 
     private func chooseTool(_ index:Int) {
@@ -476,7 +526,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         } else { header.effect = nil }
         for (button,symbol) in [(back,"chevron.left"),(undo,"arrow.uturn.backward"),(share,"square.and.arrow.up"),
                                 (options,"ellipsis"),(compare,"photo.on.rectangle.angled"),(retry,"arrow.clockwise")] {
-            let image = UIImage(systemName:symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:17,weight:.medium))
+            let image = UIImage(icon:symbol,withConfiguration:UIImage.SymbolConfiguration(pointSize:17,weight:.medium))
             if #available(iOS 26,*), !opaque {
                 var config = UIButton.Configuration.glass()
                 config.cornerStyle = .capsule
@@ -511,7 +561,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
     private func segment(_ id: String,_ icon: String,_ name: String,iconOnly: Bool = false,_ action: @escaping (DepthEditorController)->Void) -> UIButton {
         let b = button(id,nil,name,action)
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: icon,withConfiguration: UIImage.SymbolConfiguration(pointSize: iconOnly ? 19 : 16,weight: .medium))
+        config.image = UIImage(icon: icon,withConfiguration: UIImage.SymbolConfiguration(pointSize: iconOnly ? 19 : 16,weight: .medium))
         config.imagePlacement = iconOnly ? .leading : .top
         config.imagePadding = iconOnly ? 0 : 2
         config.contentInsets = .zero
@@ -520,7 +570,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         config.titleLineBreakMode = .byClipping
         config.titleTextAttributesTransformer = .init { original in
             var attr = original
-            attr.font = .systemFont(ofSize: 11,weight: .medium)
+            attr.font = .face(ofSize: 11,weight: .medium)
             return attr
         }
         config.background = .clear()
@@ -533,7 +583,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             button.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
                 var result = attrs
                 result.foregroundColor = ink
-                result.font = .systemFont(ofSize:11,weight:.medium)
+                result.font = .face(ofSize:11,weight:.medium)
                 return result
             }
         }
@@ -592,7 +642,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             for (idx,b) in list.enumerated() {
                 b.frame = CGRect(x:4+CGFloat(idx)*itemW,y:4,width:itemW,height:itemH)
                 b.layer.cornerRadius = min(itemW,b.bounds.height)/2
-                if b.accessibilityTraits.contains(.selected) { bar.select(b.frame,animated:false) }
+                if b.accessibilityTraits.contains(.selected), bar !== tools || trackingTool == nil { bar.select(b.frame,animated:false) }
             }
         }
         let stage = enlarged ? view.bounds : layout.stage
@@ -612,6 +662,14 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         preview.alpha = 0.45
         feedback(L10n.string("vault.depth_editor.estimating_depth", table: .vault),persistent:true)
         spinner.startAnimating()
+        Task { [weak self] in
+            do { try await ModelStore.shared.install([.depth]) }
+            catch { self?.failed(); return }
+            self?.estimate()
+        }
+    }
+
+    private func estimate() {
         let image = original
         worker.async { [weak self] in
             do {
@@ -898,7 +956,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             b.isEnabled = rendered != nil && engine != nil && !saving
             b.alpha = b.isEnabled ? 1 : 0.5
         }
-        let reset = UIAction(title:L10n.string("vault.depth_editor.reset_edits", table: .vault),image:UIImage(systemName:"arrow.counterclockwise")) { [weak self] _ in
+        let reset = UIAction(title:L10n.string("vault.depth_editor.reset_edits", table: .vault),image:UIImage(icon:"arrow.counterclockwise")) { [weak self] _ in
             guard let self else { return }
             self.stopSpin()
             self.checkpoint()
@@ -906,11 +964,11 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             self.refresh()
             self.render()
         }
-        let redoAction = UIAction(title:L10n.string("vault.depth_editor.redo", table: .vault),image:UIImage(systemName:"arrow.uturn.forward"),attributes:redo.isEmpty ? .disabled : []) { [weak self] _ in self?.restore(true) }
+        let redoAction = UIAction(title:L10n.string("vault.depth_editor.redo", table: .vault),image:UIImage(icon:"arrow.uturn.forward"),attributes:redo.isEmpty ? .disabled : []) { [weak self] _ in self?.restore(true) }
         var actions = [redoAction,reset]
         if edit.mode != .flat {
-            actions.insert(UIAction(title:orbit == nil ? L10n.string("vault.depth_editor.spin", table: .vault) : L10n.string("vault.depth_editor.pause", table: .vault),image:UIImage(systemName:orbit == nil ? "play" : "pause")) { [weak self] _ in self?.toggleSpin() },at:0)
-            actions.insert(UIAction(title:L10n.string("vault.depth_editor.reset_view", table: .vault),image:UIImage(systemName:"viewfinder")) { [weak self] _ in
+            actions.insert(UIAction(title:orbit == nil ? L10n.string("vault.depth_editor.spin", table: .vault) : L10n.string("vault.depth_editor.pause", table: .vault),image:UIImage(icon:orbit == nil ? "play" : "pause")) { [weak self] _ in self?.toggleSpin() },at:0)
+            actions.insert(UIAction(title:L10n.string("vault.depth_editor.reset_view", table: .vault),image:UIImage(icon:"viewfinder")) { [weak self] _ in
                 guard let self else { return }
                 self.stopSpin()
                 self.checkpoint()
@@ -933,15 +991,15 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         }
         compare.isEnabled = ready
         preview.accessibilityHint = edit.mode == .flat ? L10n.string("accessibility.depth_editor.tap_to_enlarge_hold_for", table: .accessibility) : L10n.string("accessibility.depth_editor.drag_to_rotate_pinch_to", table: .accessibility)
-        for (buttons,selected) in [(modeButtons,edit.mode.rawValue),(toolButtons,activeTool)] {
-            for (index,button) in buttons.enumerated() {
-                let active = index == selected
-                button.accessibilityTraits = active ? [.button,.selected] : .button
-                button.setNeedsUpdateConfiguration()
-            }
+        for (index,button) in modeButtons.enumerated() {
+            button.accessibilityTraits = index == edit.mode.rawValue ? [.button,.selected] : .button
+            button.setNeedsUpdateConfiguration()
         }
         modes.select(modeButtons[edit.mode.rawValue].frame,animated:true)
-        tools.select(toolButtons[activeTool].frame,animated:true)
+        if trackingTool == nil {
+            highlightTools(activeTool)
+            tools.select(toolButtons[activeTool].frame,animated:true)
+        }
         let key = InspectorKey(tool:activeTool,mode:activeTool == 1 ? edit.mode.rawValue : 0)
         let transition = lastInspector != nil && lastInspector != key && panel.window != nil
                          && !UIAccessibility.isReduceMotionEnabled && !enlarged
@@ -1012,7 +1070,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
                 }
                 let selected = edit.cropRatio == ratios[i]
                 b.setTitle(name,for:.normal)
-                b.titleLabel?.font = .systemFont(ofSize:13,weight:.semibold)
+                b.titleLabel?.font = .face(ofSize:13,weight:.semibold)
                 b.setTitleColor(selected ? .black : .white,for:.normal)
                 b.backgroundColor = selected ? .white : .clear
                 b.layer.cornerRadius = 16
@@ -1052,7 +1110,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
         let label = UILabel()
         label.text = L10n.string(key, table: .vault)
         label.textColor = UIColor(white:0.87,alpha:1)
-        label.font = .systemFont(ofSize:14,weight:.medium)
+        label.font = .face(ofSize:14,weight:.medium)
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.8
         label.setContentCompressionResistancePriority(.required,for:.horizontal)
@@ -1099,7 +1157,7 @@ final class DepthEditorController: UIViewController, UIColorPickerViewController
             b.accessibilityLabel = name
             let caption = UILabel()
             caption.text = name
-            caption.font = .systemFont(ofSize:11,weight:.medium)
+            caption.font = .face(ofSize:11,weight:.medium)
             caption.textAlignment = .center
             caption.adjustsFontSizeToFitWidth = true
             caption.minimumScaleFactor = 0.8

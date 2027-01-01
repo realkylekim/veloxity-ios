@@ -22,11 +22,10 @@ private final class ReadableFile:UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = url.lastPathComponent
-        navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem:.close,primaryAction:UIAction { [weak self] _ in self?.dismiss(animated:true) })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem:.action,primaryAction:UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem(icon:"xmark",L10n.string("Close",table:.common)) { [weak self] in self?.dismiss(animated:true) }
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image:UIImage(icon:"share"),primaryAction:UIAction(title:L10n.string("Share",table:.common)) { [weak self] _ in
             guard let self,let url else { return }
-            let sheet = UIActivityViewController(activityItems:[url],applicationActivities:nil)
-            sheet.popoverPresentationController?.barButtonItem = self.navigationItem.rightBarButtonItem
+            let sheet = ReplyShareController(files:[url])
             self.present(sheet,animated:true)
         })
         let text = UITextView()
@@ -329,7 +328,9 @@ private struct DotCall:Codable {
     let folder:URL
     let key:String
     let device:Bool
+    private let backup:ICloudBackup?
     init(_ archive:ChatArchive) {
+        backup = archive.backup
         folder = archive.folder.appendingPathComponent("VoiceLog",isDirectory:true)
         key = "calls."+archive.folder.lastPathComponent+"."
         device = HybridRuntime.requiresDevice || archive.attachments.owner == HybridRuntime.deviceSpace
@@ -345,7 +346,10 @@ private struct DotCall:Codable {
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         var url = folder
         var flags = URLResourceValues(); flags.isExcludedFromBackup = true;try url.setResourceValues(flags)
-        try JSONEncoder().encode(item).write(to:file(item.id),options:[.atomic,.completeFileProtectionUnlessOpen])
+        try ChatArchive.writeLock.withLock {
+            try JSONEncoder().encode(item).write(to:file(item.id),options:[.atomic,.completeFileProtectionUnlessOpen])
+        }
+        if backup?.includes(.calls) == true { backup?.schedule() }
     }
     func add(_ item:DotCall) {
         do {
@@ -362,7 +366,11 @@ private struct DotCall:Codable {
         if !device && !HybridRuntime.requiresDevice && (sync || list().contains { $0.id == id && $0.direction == "incoming" }) {
             _ = try await ChatAPI().json("dots/calls/"+id.uuidString,"DELETE")
         }
-        try FileManager.default.removeItem(at:file(id))
+        try deleteLocal(id)
+    }
+    private func deleteLocal(_ id:UUID) throws {
+        try ChatArchive.writeLock.withLock { try FileManager.default.removeItem(at:file(id)) }
+        if backup?.includes(.calls) == true { backup?.schedule() }
     }
     func upload(_ item:DotCall) async throws {
         guard !device,!HybridRuntime.requiresDevice,sync || item.direction == "incoming",
@@ -390,7 +398,7 @@ private struct DotCall:Codable {
             for row in payload["calls"] as? [Object] ?? [] {
                 guard let id = UUID(uuidString:row["id"] as? String ?? ""),let state = row["state"] as? String else { continue }
                 known.insert(id)
-                if state == "deleted" { try? FileManager.default.removeItem(at:file(id));continue }
+                if state == "deleted" { try? deleteLocal(id);continue }
                 guard let direction = row["direction"] as? String,sync || direction == "incoming",
                       let raw = row["startedAt"] as? String,let date = fmt.date(from:raw) ?? ISO8601DateFormatter().date(from:raw) else { continue }
                 let local = try? JSONDecoder().decode(DotCall.self,from:Data(contentsOf:file(id)))
@@ -418,8 +426,8 @@ private struct DotCall:Codable {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = L10n.string("voice.dot_calls.calls", table: .voice)
-        navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem:.close,primaryAction:UIAction { [weak self] _ in self?.dismiss(animated:true) })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(image:UIImage(systemName:"hand.raised"),menu:privacy())
+        navigationItem.leftBarButtonItem = UIBarButtonItem(icon:"xmark",L10n.string("Close",table:.common)) { [weak self] in self?.dismiss(animated:true) }
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image:UIImage(icon:"hand.raised"),menu:privacy())
         navigationItem.rightBarButtonItem?.accessibilityLabel = L10n.string("accessibility.dot_calls.privacy", table: .accessibility)
         navigationItem.searchController = search
         search.searchResultsUpdater = self; search.obscuresBackgroundDuringPresentation = false
@@ -468,10 +476,17 @@ private struct DotCall:Codable {
         let q = searchController.searchBar.text ?? ""
         entries = log.list().filter { q.isEmpty || ($0.callerName+" "+($0.summary ?? "")+" "+($0.transcript ?? "")).localizedCaseInsensitiveContains(q) }
         tableView.reloadData()
-        var empty = UIContentUnavailableConfiguration.empty()
-        empty.image = UIImage(systemName:"phone")
-        empty.text = q.isEmpty ? L10n.string("voice.dot_calls.no_calls_yet", table: .voice) : L10n.string("voice.dot_calls.no_matches", table: .voice)
-        contentUnavailableConfiguration = entries.isEmpty ? empty : nil
+        let words = q.isEmpty ? L10n.string("voice.dot_calls.no_calls_yet", table: .voice) : L10n.string("voice.dot_calls.no_matches", table: .voice)
+        guard entries.isEmpty else { tableView.backgroundView = nil; return }
+        let note = InkNote(q.isEmpty ? .phone : .search,words)
+        let holder = UIView()
+        holder.install(note)
+        NSLayoutConstraint.activate([
+            note.centerYAnchor.constraint(equalTo:holder.safeAreaLayoutGuide.centerYAnchor),
+            note.leadingAnchor.constraint(equalTo:holder.safeAreaLayoutGuide.leadingAnchor,constant:28),
+            note.trailingAnchor.constraint(equalTo:holder.safeAreaLayoutGuide.trailingAnchor,constant:-28)
+        ])
+        tableView.backgroundView = holder
     }
     override func tableView(_ tableView:UITableView,numberOfRowsInSection section:Int)->Int { entries.count }
     override func tableView(_ tableView:UITableView,cellForRowAt path:IndexPath)->UITableViewCell {
@@ -481,14 +496,14 @@ private struct DotCall:Codable {
         c.text = item.callerName
         let incoming = item.direction == "incoming"
         c.textProperties.color = item.state == "missed" ? .systemRed : .label
-        c.image = UIImage(systemName:incoming ? "phone.arrow.down.left":"phone.arrow.up.right")
+        c.image = UIImage(icon:incoming ? "phone.arrow.down.left":"phone.arrow.up.right")
         if item.dotId == nil && item.callerName == BotProfile.current.name {
             c.image = BotProfile.current.avatar(size:44)
         }
         let duration = String(format:"%d:%02d",item.durationSeconds/60,item.durationSeconds%60)
         c.secondaryText = item.startedAt.formatted(date:.abbreviated,time:.shortened)+" · "+item.mode+"\n"+item.state+" · "+duration
         c.secondaryTextProperties.color = .secondaryLabel
-        cell.contentConfiguration = c;cell.accessoryType = .disclosureIndicator
+        cell.contentConfiguration = c;cell.accessoryView = UIImageView(image:UIImage(icon:"chevron.forward",withConfiguration:UIImage.SymbolConfiguration(pointSize:12,weight:.medium))); cell.accessoryView?.tintColor = TideTheme.secondary.color
         return cell
     }
     override func tableView(_ tableView:UITableView,commit editingStyle:UITableViewCell.EditingStyle,forRowAt path:IndexPath) {

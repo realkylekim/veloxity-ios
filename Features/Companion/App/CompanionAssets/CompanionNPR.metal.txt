@@ -1,0 +1,908 @@
+// Compiled with NativeCharacter. Geometry, shadows and groom share one pose.
+// Matching Swift structs are CompanionArt.Palette and CompanionArt.Brush.
+struct ArtPalette { float4 warm, cool, rim, shadow, grade, key, camera, headUp; };
+struct ArtBrush { float4 edge, shade, diffuse, gloss, rimRamp, highlights, tint, response; };
+static_assert(sizeof(ArtPalette)==128 && sizeof(ArtBrush)==128, "Art uniforms");
+
+static float3 nprView(float3 vector, constant Frame &f) {
+    // Remove projection scale and lens shift while retaining the live camera orbit.
+    float4x4 rows=transpose(f.viewProjection);
+    float3 forward=normalize(rows[3].xyz);
+    float3 right=normalize(rows[0].xyz-forward*dot(forward,rows[0].xyz));
+    float3 up=cross(right,forward);
+    return float3(dot(right,vector),-dot(up,vector),-dot(forward,vector));
+}
+static float2 nprUnit(float2 p) { return p*rsqrt(max(1.e-7,dot(p,p))); }
+static float3 nprSafe(float3 p) { return p*rsqrt(max(1.e-12,dot(p,p))); }
+
+// The back hemisphere samples the actual HDR stage. The front hemisphere
+// includes the key and fill cards outside the camera frustum. Four roughness
+// slices are filtered once per background update, not once per metal pixel.
+kernel void companionPrefilterStage(texture2d<half> stage [[texture(0)]],
+    texture3d<half,access::write> probe [[texture(1)]],constant Frame &f [[buffer(0)]],
+    uint3 at [[thread_position_in_grid]]) {
+    uint3 size=uint3(probe.get_width(),probe.get_height(),probe.get_depth());
+    if (any(at>=size)) return;
+    float2 uv=(float2(at.xy)+.5)/float2(size.xy);
+    float pitch=(uv.y-.5)*M_PI_F, yaw=(uv.x-.5)*2.*M_PI_F;
+    float3 r=float3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
+    float3 x=float3(cos(yaw),0.,-sin(yaw)), y=cross(r,x);
+    float rough=float(at.z)/float(size.z-1);
+    float radius=.025+.68*rough*rough;
+    constant SceneLightingProfile &s=f.lighting;
+    float3 k=nprSafe(f.keyPosition.xyz-f.head.xyz);
+    float3 b=nprSafe(f.windowPosition.xyz-f.head.xyz);
+    float3 fill=nprSafe(f.fillPosition.xyz-f.head.xyz);
+    float3 sum=0.;
+    constexpr float2 disk[]={float2(.26,.19),float2(-.48,.23),float2(-.23,-.44),float2(.57,-.35),
+                             float2(.08,.84),float2(-.94,-.15),float2(.03,-.91),float2(.85,.45)};
+    for(int i=0;i<8;i++) {
+        float3 ray=nprSafe(r+radius*(x*disk[i].x+y*disk[i].y));
+        float2 p=.5+float2(.5,-.5)*ray.xy;
+        float3 behind=float3(stage.sample(linearTap,p,level(0.)).rgb);
+        float3 source=nprIrradiance(ray,f)*.42;
+        source=mix(source,behind,smoothstep(-.10,.62,-ray.z));
+        source+=s.key.rgb*(2.3*s.key.w*exp2(72.*(dot(k,ray)-1.)));
+        source+=s.rim.rgb*(1.5*s.rim.w*exp2(35.*(dot(b,ray)-1.)));
+        source+=s.fill.rgb*(.80*s.fill.w*exp2(12.*(dot(fill,ray)-1.)));
+        sum+=source;
+    }
+    probe.write(half4(half3(sum*.125),1.h),at);
+}
+
+static float3 nprProbe(texture3d<half> probe,float3 r,float roughness) {
+    constexpr sampler env(coord::normalized,s_address::repeat,t_address::clamp_to_edge,
+                          r_address::clamp_to_edge,filter::linear);
+    float u=.5+atan2(r.x,r.z)*(.5/M_PI_F);
+    float v=.5+asin(clamp(r.y,-1.,1.))/M_PI_F;
+    return float3(probe.sample(env,float3(u,v,.125+.75*roughness),level(0.)).rgb);
+}
+
+// Use the derivative of perspective division. A direction transformed with
+// w=0 alone leaves wide seams during an orbit and on an off-axis projection.
+vertex Raster companionInkVertex(device const SurfacePoint *points [[buffer(0)]],
+    constant Frame &f [[buffer(2)]], constant float &width [[buffer(3)]], uint i [[vertex_id]]) {
+    SurfacePoint r=points[i];
+    float4 p=float4(float3(r.position),1.);
+    float4 clip=f.viewProjection*p;
+    if (width>0.) {
+        float3 n=nprSafe(r.normal);
+        float4 d=f.viewProjection*float4(n,0.);
+        float2 axis=nprUnit((d.xy*clip.w-clip.xy*d.w)*f.screen.xy);
+        float shadowSide=1.-smoothstep(-.62,.84,dot(n,nprSafe(f.keyPosition.xyz-p.xyz)));
+        float pressure=(.66+.55*shadowSide)*(.84+.16*abs(axis.x));
+        clip.xy+=axis*(2.*clip.w*width*pressure*r.shade)/f.screen.xy;
+        clip.z+=.000045*clip.w;
+    }
+    return {clip,p.xyz,r.normal,r.uv,f.lightProjection*p,r.shade};
+}
+
+// Only the face uses this head-local field. Keep the authored normal at
+// grazing angles for the jaw, but hide the short triangles around the nose.
+static float3 nprFaceNormal(float3 n,float3 p,constant Frame &f) {
+    float3 x=nprSafe(f.faceAxis.xyz), y=nprSafe(f.headUp.xyz), z=nprSafe(cross(x,y));
+    float3 rel=p-f.head.xyz;
+    float3 shape=nprSafe(z+x*(8.3*dot(rel,x))+y*(4.2*dot(rel,y)));
+    float contour=smoothstep(.052,.091,abs(dot(rel,x)));
+    return nprSafe(mix(shape,n,.055+.24*contour));
+}
+
+fragment half4 companionVisibilityFragment(Raster in [[stage_in]], constant Frame &f [[buffer(0)]],
+    constant float4 &material [[buffer(1)]], constant PaintedMaterial &style [[buffer(3)]],
+    texture2d<float> color [[texture(0)]], sampler s [[sampler(0)]]) {
+    float alpha=color.sample(s,in.uv,bias(f.world.y*.36)).a*material.y;
+    if (alpha<.28) discard_fragment();
+    float3 n=nprSafe(in.normal);
+    if (dot(n,f.eyeTime.xyz-in.world)<0.) n=-n;
+    if (int(style.tint.w)==Face) n=nprFaceNormal(n,in.world,f);
+    float3 view=nprView(n,f);
+    // Octahedral encoding also preserves back-tilted normals at the lens edges.
+    float2 oct=view.xy/max(1.e-6,dot(abs(view),float3(1.)));
+    if (view.z<0.) oct=(1.-abs(oct.yx))*select(float2(-1.),float2(1.),oct>=0.);
+    return half4(half2(.5+.5*oct),half(material.z/255.),half(style.tint.w/255.));
+}
+
+static float3 nprNormal(float2 rg) {
+    float2 oct=rg*2.-1.;
+    float3 n=float3(oct,1.-abs(oct.x)-abs(oct.y));
+    n.xy+=select(float2(1.),float2(-1.),n.xy>=0.)*max(0.,-n.z);
+    return nprSafe(n);
+}
+
+static float3 nprSteps(float value,float4 cuts,float aa) {
+    float w=max(.002,cuts.w+min(.12,aa));
+    return smoothstep(cuts.xyz-w,cuts.xyz+w,float3(value));
+}
+static float nprRamp(float value,float4 cuts,float aa) {
+    return dot(nprSteps(value,cuts,aa),float3(.25,.47,.28));
+}
+static float nprAxial(depth2d<float> depth,float2 at,constant Frame &f) {
+    return cameraDepth(depth.sample(depthTap,at),f.camera.y,f.camera.z);
+}
+// Probe from the visible surface toward a projected area light. A closer sample
+// occludes the source. Only positive discontinuities contribute, never the sky.
+static float nprSide(depth2d<float> depth,float2 uv,float3 n,float3 light,
+                     float z,float metersPerPx,float width,float facing,
+                     constant Frame &f,constant ArtPalette &a,constant ArtBrush &b) {
+    float2 side=nprUnit(light.xy);
+    float orient=dot(n.xy,side);
+    float facingLight=smoothstep(a.rim.w,.96,orient+.10*light.z);
+    if (facingLight<=0.) return 0.;
+    float2 dir=nprUnit(side*.66+nprUnit(n.xy)*.34);
+    float fresnel=pow(saturate(1.-facing),a.rim.z);
+    float radius=max(.65,width*(.21+.47*facingLight+.32*fresnel));
+    float2 stepUV=dir/f.screen.xy;
+    float slope=clamp(abs(dot(dir,n.xy))/max(.18,abs(n.z)),.25,3.25);
+    float sum=0., block=0.;
+    int count=a.camera.y<1.5?3:5;
+    for (int i=0;i<count;i++) {
+        float t=(float(i)+1.)/float(count);
+        float d=.20+radius*t;
+        float2 coord=uv+stepUV*d;
+        if (any(coord<=0.) || any(coord>=1.)) break;
+        float gap=nprAxial(depth,coord,f)-z;
+        float bias=metersPerPx*(1.8+d*slope)+.0013;
+        block=max(block,smoothstep(bias,bias+.006,-gap));
+        float exposed=smoothstep(bias,bias+.006,gap);
+        sum+=exposed*(1.-block)*(1.04-.35*t);
+    }
+    if (sum<.001 || block>.98) return 0.;
+    // Modulate the penumbra with incidence, rather than switching a
+    // whole band on as a grazing normal crosses one sample.
+    float coverage=sum/float(count);
+    float shape=smoothstep(.12-a.rim.y,.57+a.rim.y,coverage);
+    float level=(.48+.52*fresnel)*facingLight;
+    // A sharp core with a short penumbra, terminating at the first occluder.
+    return saturate(mix(level,nprRamp(level,b.rimRamp,a.rim.y*.16),.36)*shape*(1.-block));
+}
+
+fragment half4 companionRimFragment(CinemaRaster in [[stage_in]],depth2d<float> depth [[texture(0)]],
+    texture2d<float> field [[texture(1)]], constant Frame &f [[buffer(0)]],
+    constant ArtPalette &a [[buffer(1)]], constant ArtBrush *brushes [[buffer(2)]]) {
+    float2 uv=in.uv, pixel=1./f.screen.xy;
+    float4 center=field.sample(depthTap,uv);
+    int layer=int(round(center.a*255.));
+    if (layer==0) return half4(0.);
+    constant ArtBrush &b=brushes[min(11,layer)];
+    float z=nprAxial(depth,uv,f);
+    float3 n=nprNormal(center.xy);
+    float metersPerPx=2.*z/(f.screen.y*length(transpose(f.viewProjection)[1].xyz));
+    float size=a.camera.x;
+    float width=clamp(a.rim.x*size*sqrt(b.edge.w),1.,18.);
+    // Remove the optical centre offset used by the current lens.
+    float4x4 rows=transpose(f.viewProjection);
+    float3 axisZ=nprSafe(rows[3].xyz);
+    float2 optical=.5+float2(.5,-.5)*float2(dot(rows[0].xyz,axisZ),dot(rows[1].xyz,axisZ));
+    float3 cameraRay=nprSafe(float3((uv-optical)*f.screen.xy*metersPerPx,-z));
+    float facing=saturate(-dot(cameraRay,n));
+    float3 back=f.windowPosition.xyz-f.head.xyz;
+    float3 opposite=float3(-back.x,back.y*.26,back.z*.68);
+    float3 keySide=nprView(normalize(back),f);
+    float3 otherSide=nprView(normalize(opposite),f);
+    float warm=0.,cool=0.;
+    if (b.edge.w>0. && f.levels.z>0. && a.rim.x>0.) {
+        warm=nprSide(depth,uv,n,otherSide,z,metersPerPx,width*.83,facing,f,a,b);
+        cool=nprSide(depth,uv,n,keySide,z,metersPerPx,width,facing,f,a,b);
+    }
+    // Estimate projected brush pressure in pixels. Ink follows the foreground
+    // owner of a break. Never interpolate two group identifiers into a third.
+    bool hair=layer==Fiber, face=layer==Face, skin=layer==Skin;
+    float3 key=nprView(nprSafe(f.keyPosition.xyz-f.head.xyz),f);
+    float pressure=1.-smoothstep(-.68,.82,dot(n,key));
+    float reach=clamp(b.edge.y*size*(.78+.41*pressure),0.,2.72);
+    float slope=metersPerPx*(1.+min(3.5,length(n.xy)/max(.14,facing)));
+    float ink=0., junction=0., contact=0.;
+    constexpr float2 axis[]={float2(1,0),float2(-1,0),float2(0,1),float2(0,-1)};
+    for (int j=0;j<4;++j) {
+        float along=abs(dot(n.xy,axis[j]));
+        float radius=reach*(.91+.18*along);
+        for (int tap=1;tap<=min(3,int(ceil(radius)));++tap) {
+            float2 at=uv+axis[j]*pixel*float(tap);
+            float4 hit=field.sample(depthTap,at);
+            if (hit.a<=0.) {
+                // Artist-flattened faces do not extrude a hull.
+                if (face) ink=max(ink,.65*saturate(radius+1.-float(tap)));
+                continue;
+            }
+            int adjacent=int(round(hit.a*255.));
+            float jump=nprAxial(depth,at,f)-z;
+            float bias=slope*float(tap);
+            float delta=1.-dot(n,nprNormal(hit.xy));
+            float turn=smoothstep(hair?.025:.057,hair?.28:.39,delta);
+            float seam=step(.002,abs(center.b-hit.b));
+            float cut=smoothstep(.0006,.0058,jump-bias);
+            float owner=smoothstep(-bias-.0005,bias+.0005,jump);
+            float fold=max(turn*(hair?.80:.70),seam*.82)*owner;
+            if (skin) fold*=.18;
+            if (face) {
+                // No polygon lines or double eyelids on the face. The chin
+                // still owns its overlap with the neck.
+                fold=0.;
+                bool jaw=adjacent==Skin || adjacent==Cloth || adjacent==Silk;
+                cut=jaw?max(cut,.84*owner):adjacent==Fiber?cut*.68:0.;
+            }
+            float weight=saturate(radius+1.-float(tap));
+            float line=max(cut,fold)*weight;
+            ink=max(ink,line);
+            if (tap==1) {
+                junction+=line;
+                contact+=smoothstep(.001,.009,-jump-bias)*(1.-smoothstep(.035,.12,-jump));
+            }
+        }
+    }
+    // Wider short-range contact on overlapping hair cards is independent
+    // of ink. Sample only the visible foreground, never across a gap to sky.
+    if (hair && a.camera.y>1.5) {
+        for (int j=0;j<4;++j) {
+            float gap=z-nprAxial(depth,uv+axis[j]*pixel*(2.8*size),f);
+            contact+=.41*smoothstep(.003,.012,gap)*(1.-smoothstep(.025,.065,gap));
+        }
+    }
+    ink=saturate(ink*(.87+.13*pressure)+.08*max(0.,junction-ink));
+    return half4(half(warm),half(cool),half(ink),half(saturate(.51*contact)));
+}
+
+#if COMPANION_COMPUTE_RAYS
+// Compute-only ray devices reuse the visible depth and normal pass. Trace
+// only the backlit contour pixels, never reconstruct from transparent paint.
+kernel void companionRayContour(texture2d<half,access::read_write> edges [[texture(0)]],
+    texture2d<half,access::read> normals [[texture(1)]], depth2d<float> depth [[texture(2)]],
+    constant Frame &f [[buffer(0)]], constant float4x4 &inverseVP [[buffer(1)]],
+    primitive_acceleration_structure rig [[buffer(2)]],uint2 at [[thread_position_in_grid]]) {
+    if(at.x>=edges.get_width() || at.y>=edges.get_height()) return;
+    half4 edge=edges.read(at);
+    if (edge.g<.003h) return;
+    float2 uv=(float2(at)+.5)/f.screen.xy;
+    float z=depth.sample(depthTap,uv,level(0.));
+    float4 origin=inverseVP*float4(uv*float2(2.,-2.)+float2(-1.,1.),z,1.);
+    float3 p=origin.xyz/max(.0001,origin.w);
+    float3 local=nprNormal(float2(normals.read(at).xy));
+    float4x4 rows=transpose(f.viewProjection);
+    float3 look=nprSafe(rows[3].xyz);
+    float3 right=nprSafe(rows[0].xyz-look*dot(look,rows[0].xyz));
+    float3 n=local.x*right-local.y*cross(right,look)-local.z*look;
+    float3 light=nprSafe(f.windowPosition.xyz-p);
+    if(dot(n,light)>0.) {
+        edge.g*=half(backVisibility(p,n,light,rig));
+        edges.write(edge,at);
+    }
+}
+#endif
+
+// Film response applied to the painted layer only; the HDR window retains its
+// original palette. Final sRGB encoding happens once in companionCompositeFragment.
+static float3 nprCurve(float3 c,constant ArtPalette &a) {
+    float y=dot(c,float3(.2126,.7152,.0722));
+    c=max(0.,mix(float3(y),c,a.grade.y));
+    c=.18*pow(max(.00001,c/.18),float3(a.grade.x));
+    c+=a.grade.w*float3(.49,.36,.89)*(1.-smoothstep(0.,.24,y));
+    float peak=max(c.x,max(c.y,c.z));
+    float excess=max(0.,peak-a.grade.z);
+    return c*((min(peak,a.grade.z)+excess/(1.+.52*excess))/max(.0001,peak));
+}
+static float nprBand(float d,float width) {
+    float soft=clamp(fwidth(d)*.60,.009,.055);
+    return 1.-smoothstep(width*.53-soft,width+soft,abs(d));
+}
+
+// Only resolve separated blockers. A tiny projected gap is usually the
+// receiver itself, especially on the low-poly fringe, eyelids and collar.
+static float nprVisibility(float4 clip,depth2d<float> atlas,float nl,float quality,
+                           float softness,bool face,bool hair) {
+    float3 p=clip.xyz/clip.w;
+    float2 uv=.5+p.xy*float2(.5,-.5);
+    if (any(uv<=0.) || any(uv>=1.) || p.z<0. || p.z>1.) return 1.;
+    constexpr sampler tap(coord::normalized, address::clamp_to_edge,filter::linear,compare_func::less_equal);
+    float texel=1./float(atlas.get_width());
+    float width=max(.78*texel,softness*(face?.0036:hair?.0021:.00185));
+    float bias=(face?.00245:hair?.00148:.00112)+(.0016+texel)*(1.-saturate(nl));
+    float d=p.z-bias;
+    constexpr float2 disk[]={float2(.26,.19),float2(-.48,.23),float2(-.23,-.44),float2(.57,-.35),
+                             float2(.08,.84),float2(-.94,-.15),float2(.03,-.91),float2(.85,.45)};
+    int taps=quality>1.5?8:4;
+    float sum=0.;
+    for (int i=0;i<taps;++i)
+        sum+=atlas.sample_compare(tap,uv+width*disk[i],d);
+    return smoothstep(.04,.96,sum/float(taps));
+}
+
+struct FacePaint { float light, occlusion, fringe; };
+static FacePaint nprFacePaint(float3 local,float2 light,float4 sweep,
+                              float visibility,float softness,bool angular,bool hasField) {
+    float2 horizontal=nprUnit(light);
+    float threshold=mix(sweep.g,sweep.r,smoothstep(-.055,.055,horizontal.x));
+    float azimuth=atan2(abs(horizontal.x),horizontal.y)/M_PI_F;
+    // Legacy bakes encoded lateral projection, not a full [0,pi] sweep.
+    float t=angular?threshold-azimuth:threshold-abs(horizontal.x);
+    float penumbra=(angular?.017:.051)*(1.+.64*softness)+min(.045,.65*fwidth(t));
+    float key=smoothstep(-penumbra,penumbra,t);
+    if (!angular) key*=smoothstep(-.36,.23,horizontal.y);
+    // A missing map receives uniform head-facing fill, with no false SDF.
+    if (!hasField) key=smoothstep(-.42,.55,horizontal.y);
+    float upper=smoothstep(-.010,.042,local.y);
+    float cast=max(upper*(1.-visibility),angular?(1.-sweep.a)*saturate(.52+.48*horizontal.y):0.);
+    float jaw=1.-smoothstep(-.104,-.048,local.y);
+    return {key*(1.-.24*cast),mix(1.,sweep.b,.58)*(1.-.069*jaw),cast};
+}
+
+struct HairPaint { float3 glint; float pigment, groove; };
+static HairPaint nprHairPaint(float3 n,float3 up,float3 right,float3 rel,float3 h,
+                               Basis basis,float3 flow,float3 mask,float3 base,
+                               float nl,float visibility,constant ArtBrush &b) {
+    float2 dir=flow.xy*2.-1.;
+    float3 fall=nprSafe(-up+n*dot(n,up));
+    float3 strand=nprSafe(basis.t*dir.x+basis.b*dir.y);
+    // Align the undirected flow with the head's meridian. At mirrored UV
+    // islands a nearly orthogonal chart has no reliable sign, so its
+    // influence goes to zero before it can flip. Keep long locks directional.
+    float agreement=dot(strand,fall);
+    float crown=smoothstep(.035,.42,length(cross(up,n)));
+    float trust=smoothstep(.18,.73,abs(agreement))*smoothstep(.02,.17,dot(dir,dir));
+    float weight=mix(.24,.65,smoothstep(.31,.74,flow.z))*trust;
+    strand=nprSafe(mix(fall,sign(agreement)*strand,weight));
+    float3 across=nprSafe(cross(n,strand));
+    float curve=dot(n,right)-dot(rel,right)*5.;
+    float tilt=dot(strand,right);
+    float lengthMask=smoothstep(.035,.21,flow.z)*(1.-smoothstep(.69,1.,flow.z));
+    float lock=smoothstep(.24,.91,mask.r);
+    float edgeAA=min(.048,.54*fwidth(mask.b));
+    float groove=smoothstep(.86-edgeAA,.997+edgeAA,mask.b)*lengthMask;
+    float4 shine=b.highlights;
+    // Fold fine fibre normals into the cross-lock lobe only. The long
+    // axis rides on the smoothed, posed lock, never on a noise threshold.
+    float3 fibreNormal=nprSafe(n+across*((mask.r-.55)*.052));
+    float arc=dot(strand,h)+.040*tilt+.082*curve+.038*(flow.z-.5);
+    float angular=smoothstep(.50,.88,dot(fibreNormal,h));
+    float aperture=1.-smoothstep(.18,.79,abs(dot(across,h)));
+    float cap=smoothstep(-.07,.38,dot(n,up)+.10*abs(tilt));
+    float shoulder=smoothstep(.06,.74,abs(dot(across,h)));
+    float width=mix(.64,1.02,lock)*(.88-.37*shoulder);
+    // Follow the convex profile of a lock, tapering off before its silhouette.
+    arc+=.064*shoulder*shoulder+.027*(mask.r-.56);
+    // Shifted Kajiya–Kay longitudinal lobes. The control atlas breaks the
+    // projected crown band at strand boundaries, even under a broad key.
+    float longitudinal=dot(strand,h);
+    float broad=pow(saturate(1.-powr(abs(longitudinal+shine.w),2.)),16.);
+    float narrow=pow(saturate(1.-powr(abs(longitudinal-.134),2.)),72.);
+    float primary=nprBand(arc+shine.w,shine.y*width*1.32)*(.52+.48*broad);
+    float echo=nprBand(arc-.134-.055*tilt,shine.z*(.70+.30*aperture))*narrow;
+    float ring=nprBand(dot(rel,up)-.073+.025*abs(dot(n,right))-.012*tilt,.016);
+    primary=max(primary,ring*lock*aperture*(.26+.34*broad));
+    // The reflected window narrows at each side of the lock. Keep the
+    // smaller, cooler reflection separated from the warmer main lobe.
+    float support=angular*(.29+.71*aperture)*crown*lengthMask*(.19+.81*cap);
+    float shape=mix(primary,nprRamp(primary,b.gloss,.049),.29);
+    float3 pearl=mix(sqrt(base),float3(1.,.89,.94),.42);
+    float3 glint=pearl*((1.02*shape+.34*echo*cap*float3(.74,.88,1.))*support*(.48+.52*lock)
+                    +.047*angular*lock)*shine.x*smoothstep(-.16,.46,nl);
+    // A compact sun strip follows the crown in head space. Vary its
+    // profile and opacity along each actual combed lock, including fringes.
+    float meridian=dot(rel,right);
+    float offset=dot(rel,up)-.082+.88*meridian*meridian+.006*tilt+.008*(.48-mask.r);
+    float stripe=nprBand(offset,.005+.010*mask.r);
+    float echoBand=nprBand(offset+.023,.004);
+    float lit=smoothstep(-.20,.61,nl)*(.31+.69*visibility);
+    glint+=pearl*(.18+.82*lock)*shine.x*lit*(.55*stripe+.17*echoBand);
+    float pigment=(.61+.38*smoothstep(.0,.58,flow.z))*(.59+.41*visibility);
+    pigment*=1.+.19*(mask.r-.51)-.092*groove;
+    return {glint,pigment,groove};
+}
+
+struct KnitPaint { float3 direct, indirect, sheen; float coverage; };
+
+// Surface area divided by UV area is invariant to camera distance and orbit.
+// Compare with the pack's rest metric. Clamp the contribution near degenerate
+// triangles so the material cannot pop on a silhouette or a collapsed UV.
+static float nprKnitStretch(float2 uv,float3 p,float restArea) {
+    float2 dx=dfdx(uv),dy=dfdy(uv);
+    float area=abs(dx.x*dy.y-dx.y*dy.x)*restArea;
+    float surface=length(cross(dfdx(p),dfdy(p)));
+    float stretch=clamp(surface/max(area,1.e-12),.64,1.52);
+    return mix(1.,stretch,smoothstep(1.e-10,1.e-8,area));
+}
+
+static KnitPaint nprKnit(float2 uv,float3 p,float3 n,float3 h,Basis basis,float nl,float nv,
+                          float3 dye,float4 substrate,float signedDepth,float alpha,bool veil,
+                          float3 key,float3 fill,constant ArtPalette &a,constant ArtBrush &b) {
+    // Signed optical depth selects each atlas's warp direction. A free panel
+    // without an authored profile derives coverage from its own alpha map.
+    bool profiled=abs(signedDepth)>.001;
+    bool alongU=signedDepth>0.;
+    float restArea=profiled?substrate.w:1.;
+    float stretch=profiled?nprKnitStretch(uv,p,restArea):1.;
+    float2 yarn=(alongU?uv.yx:uv.xy)*sqrt(restArea)*float2(865.,1230.);
+    float2 resolved=1.-smoothstep(.16,.48,fwidth(yarn));
+    float2 ridge=cos(6.2831853*yarn)*resolved;
+    float fibre=.68*ridge.x+.32*ridge.y;
+    float3 warp=alongU?basis.t:basis.b;
+    float3 weft=nprSafe(cross(n,warp));
+    float across=dot(h,weft), along=dot(h,warp);
+    float nvEdge=1.-nv;
+    float light=saturate(nl);
+    float path=.63/(.40+.60*nv)+.37/(.62+.38*light);
+    float opticalPath=path*(1.+.044*fibre)/mix(1.,stretch,.24);
+    float3 pigment=dye;
+    float motif=0.;
+    float coverage=1.;
+    if (veil) {
+        // True lace uses premultiplied coverage in the depth-tested veil pass.
+        // Preserve authored fully open holes and fully opaque embroidery.
+        float density=profiled?abs(signedDepth):1.;
+        coverage=1.-pow(saturate(1.-alpha),opticalPath*density);
+        fill+=a.warm.rgb*(.16*smoothstep(-.13,.75,-nl));
+    } else {
+        // These packs have a single closed leg surface, not skin beneath
+        // separate tights. Resolve the diffuse substrate and nylon here, never
+        // by revealing the back of the leg or whatever is behind the figure.
+        float luma=dot(dye,float3(.2126,.7152,.0722));
+        float openWeave=smoothstep(.014,.104,luma);
+        float density=abs(signedDepth)*mix(1.22,.89,openWeave);
+        float transmission=exp(-density*opticalPath);
+        float3 yarnTint=dye*float3(.156,.206,.332)+float3(.002,.002,.005);
+        float3 lining=substrate.rgb*float3(1.,.958,1.035);
+        pigment=mix(yarnTint,lining,transmission);
+        // High-chroma metallic embroidery travels with the original atlas.
+        // Preserve dark seams and creases rather than lifting them with skin.
+        float gold=smoothstep(.010,.036,dye.g-dye.b)*smoothstep(.029,.097,dye.r-dye.b);
+        float stitch=smoothstep(.124,.216,dye.r);
+        motif=max(gold,stitch);
+        float printMask=max(motif,1.-smoothstep(.009,.034,luma));
+        pigment=mix(pigment,dye,printMask);
+    }
+    // A longitudinal glint and a softer cross-fibre return. Both disappear
+    // at grazing light and remain subordinate to the embroidery.
+    float glint=exp2(-18.*across*across-2.7*along*along);
+    float broad=exp2(-3.8*across*across-1.4*along*along);
+    float lobe=mix(glint,nprRamp(glint,b.gloss,.044),.23);
+    float gate=smoothstep(-.32,.66,nl)*smoothstep(.03,.72,dot(n,h));
+    float fresnel=.046+.28*pow(nvEdge,4.);
+    float nap=.19*nvEdge*nvEdge*(1.-abs(along));
+    float3 tint=mix(float3(.75,.81,.98),a.cool.rgb,.22);
+    float3 sheen=tint*(fresnel*(.86*lobe+.21*broad)+.065*nap)*gate;
+    sheen*=mix(.76,1.06,saturate(stretch-.42))*(1.+.11*fibre);
+    sheen=mix(sheen,sqrt(dye)*(.14*lobe*gate),motif);
+    float3 front=pigment*key*(1.+.024*fibre);
+    return {front,pigment*fill,sheen,coverage};
+}
+
+struct ArtTextures {
+    texture2d<float> color [[id(0)]], normalMap [[id(1)]], rampMap [[id(2)]], sphereMap [[id(3)]];
+    texture2d<float> faceMap [[id(4)]], maskMap [[id(5)]], flowMap [[id(6)]], faceSweep [[id(7)]];
+};
+
+fragment half4 companionAnimeFragment(Raster in [[stage_in]], constant Frame &f [[buffer(0)]],
+    constant float4 &material [[buffer(1)]], constant PaintedMaterial &style [[buffer(3)]],
+    constant ArtPalette &a [[buffer(4)]], constant ArtBrush &b [[buffer(5)]],
+    #if COMPANION_DIRECT_TEXTURES
+    texture2d<float> albedo [[texture(0)]], texture2d<float> bump [[texture(1)]],
+    texture2d<float> ramp [[texture(2)]], texture2d<float> sphere [[texture(3)]],
+    texture2d<float> sdf [[texture(4)]], texture2d<float> masks [[texture(6)]],
+    texture2d<float> comb [[texture(7)]], texture2d<float> sweepAtlas [[texture(8)]],
+    #else
+    constant ArtTextures &maps [[buffer(6)]],
+    #endif
+    depth2d<float> shadow [[texture(5)]],
+    texture2d<float> contour [[texture(9)]], texture3d<half> environment [[texture(10)]],
+    sampler s [[sampler(0)]]
+#if COMPANION_RAYS
+    , primitive_acceleration_structure rig [[buffer(2)]]
+#endif
+) {
+    #if COMPANION_DIRECT_TEXTURES
+    ArtTextures maps={albedo,bump,ramp,sphere,sdf,masks,comb,sweepAtlas};
+    #endif
+    float2 uv=in.uv;
+    float4 tex=maps.color.sample(s,uv,bias(f.world.y*.36));
+    float4 brushMask=maps.maskMap.sample(s,uv);
+    float3 mask=brushMask.rgb;
+    float alpha=tex.a*material.y;
+    float aa=clamp(fwidth(alpha)*.53,.021,.24);
+    bool sheer=material.w>1.5;
+    float coverage=sheer?saturate(alpha):smoothstep(.28-aa,.28+aa,alpha);
+    int layer=int(style.tint.w), pass=int(f.grade.z), bits=int(style.maps.w);
+    bool hair=layer==Fiber, face=layer==Face, skin=face||layer==Skin;
+    bool eyes=layer==Iris || layer==Sclera;
+    float3 dye=tex.rgb*style.tint.rgb;
+    float3 ink=mix(dye*b.tint.rgb+.009*float3(.8,.48,1.),pow(max(0.,style.edge.rgb),2.2),
+                    saturate(style.edge.a*b.tint.w));
+    if (coverage<.01) discard_fragment();
+    if (pass==17) {
+        float3 mesh=hair?float3(.89,.78,.52):float3(.51,.69,.74);
+        return material.w>.5 ? half4(half3(mesh),1.h) : half4(.045h,.056h,.087h,1.h);
+    }
+    if (material.w<0.) {
+        float3 outward=nprSafe(in.normal);
+        float shadeSide=1.-smoothstep(-.30,.84,dot(outward,nprSafe(f.keyPosition.xyz-in.world)));
+        float opacity=coverage*mask.b*b.edge.z*(.77+.23*shadeSide);
+        if (opacity<.05) discard_fragment();
+        return half4(half3((pass==11?float3(1.):ink)*opacity),half(opacity));
+    }
+    float4 lines=contour.read(uint2(in.screen.xy));
+    if (sheer) lines=0.; // never copy the underlying draw's edges onto a veil
+    float3 p=in.world, v=normalize(f.eyeTime.xyz-p), k=normalize(f.keyPosition.xyz-p);
+    float3 h=nprSafe(v+k), rel=p-f.head.xyz, up=a.headUp.xyz;
+    float3 right=normalize(f.faceAxis.xyz), forward=normalize(cross(right,up));
+    constant SceneLightingProfile &scene=f.lighting;
+    if (layer==Iris && style.irisPositive.z>0.) {
+        float4 island=dot(rel,right)>0.?style.irisPositive:style.irisNegative;
+        float2 irisCoord=(uv-island.xy)/island.zw;
+        float radius=length(irisCoord);
+        float lens=1.-smoothstep(.64,.96,radius);
+        // Only displace pigment behind the corneal dome. Never offset the
+        // silhouette, alpha, sclera or separate catchlight patches.
+        float exposed=dot(scene.key.rgb,float3(.2126,.7152,.0722))*scene.key.w*exp2(f.grade.x);
+        float contraction=.24*(smoothstep(.27,1.04,exposed)-.43)-.095*f.expression.z;
+        float2 viewPlane=float2(dot(v,right),-dot(v,up));
+        float2 parallax=.047*viewPlane/max(.54,dot(v,forward));
+        float2 shifted=uv+island.zw*lens*(parallax+irisCoord*contraction*(1.-smoothstep(.20,.68,radius)));
+        dye=maps.color.sample(s,shifted,bias(f.world.y*.36)).rgb*style.tint.rgb;
+    }
+    float3 n=nprSafe(in.normal);
+    n=dot(n,v)<0.?-n:n;
+    Basis basis=tangentBasis(n,p,uv);
+    if ((bits&1)!=0) {
+        float3 bump=maps.normalMap.sample(s,uv).xyz*2.-1.;
+        n=nprSafe(n*max(.24,bump.z)+basis.t*bump.x+basis.b*bump.y);
+    }
+    float3 micro=fibreField(layer,uv,style.weave,f.world.y);
+    float3 normal=nprSafe(n+style.weave.y*(micro.x*basis.t+micro.y*basis.b));
+    float rough=clamp(style.brdf.x+style.weave.z*micro.z,.12,.99);
+    float y=dot(dye,float3(.2126,.7152,.0722));
+    float3 base=max(0.,mix(float3(y),dye,b.response.y*f.art.w));
+    float gold=hair?smoothstep(.14,.48,dye.r-dye.b)*smoothstep(.03,.25,dye.g-dye.b):0.;
+    base*=mix(float3(1.),float3(1.03,.80,.93),gold);
+    float nl=dot(n,k), nv=saturate(dot(n,v));
+    // A face uses the authored light sweep. Keep the shadow map only for
+    // fringe contact and use its soft silhouette, not the faceted nose normal.
+    float visibility=nprVisibility(in.shadow,shadow,face?.52:nl,f.camera.w,f.levels.w,face,hair);
+    float ao=saturate(lines.a*min(1.,f.effects.y*.62));
+    float faceAO=1., signedLight=nl, faceKey=0., hairGroove=0., fringe=0.;
+    float3 flow=float3(.5,.5,.5);
+    if (face) {
+        n=nprFaceNormal(n,p,f);
+        float3 local=float3(dot(rel,right),dot(rel,up),dot(rel,forward));
+        float3 headKey=nprSafe(f.keyPosition.xyz-f.head.xyz);
+        float2 projected=float2(dot(headKey,right),dot(headKey,forward));
+        float4 sweep=1.;
+        if ((bits&8)!=0) sweep=maps.faceSweep.sample(s,uv);
+        else if ((bits&2)!=0) {
+            sweep.r=maps.faceMap.sample(s,uv).r;
+            sweep.g=maps.faceMap.sample(s,float2(1.-uv.x,uv.y)).r;
+        }
+        FacePaint paint=nprFacePaint(local,projected,sweep,visibility,f.levels.w,(bits&16)!=0,(bits&10)!=0);
+        faceKey=paint.light;
+        faceAO=paint.occlusion;
+        fringe=paint.fringe;
+        signedLight=.21+.58*faceKey+.055*dot(n,k);
+        ao=0.;
+        nv=saturate(dot(n,v));
+    }
+    if (hair && (bits&4)!=0) {
+        // The broad shape and the fine ink have different bandwidths. Use
+        // a stable mip floor for the shape, never threshold raw ASTC detail.
+        flow=maps.flowMap.sample(s,uv,min_lod_clamp(1.7)).rgb;
+        float3 broad=maps.maskMap.sample(s,uv,min_lod_clamp(2.25)).rgb;
+        mask.r=mix(mask.r,broad.r,.80);
+        mask.b=mix(mask.b,broad.b,.24);
+    }
+    float4 thresholds=b.shade;
+    thresholds.w*=clamp(f.levels.w*.78,.46,1.8);
+    // Keep atlas sampling out of the smooth skin and hair terminators.
+    // Otherwise a single PCF step becomes a second, jagged shade boundary.
+    bool fabric=sheer || abs(material.z)>.001;
+    float cast=(hair||skin||fabric)?0.:.26;
+    float terminator=face?signedLight:signedLight-(1.-visibility)*cast-ao*.068;
+    if (skin) thresholds.w=max(face?.155:.173,thresholds.w);
+    if (fabric) thresholds.w=max(.192,thresholds.w);
+    float3 steps=nprSteps(terminator,thresholds,.52*fwidth(terminator));
+    float energy=b.diffuse.x+dot(steps,b.diffuse.yzw-b.diffuse.xyz);
+    float tone=dot(steps,float3(.22,.54,.24));
+    // The sweep is already a smooth penumbra. Re-thresholding it created a
+    // flat patch around the nose. Keep the same hue, with one continuous ramp.
+    if (face) {
+        energy=mix(energy,mix(b.diffuse.y,b.diffuse.w,faceKey),.84);
+        tone=mix(tone,.18+.82*faceKey,.86);
+    } else if (style.weave.w<0.) {
+        float soft=smoothstep(-.85,.96,terminator);
+        energy=mix(.54,.98,soft);
+        tone=.41+.59*soft;
+    }
+    float3 painted=1.;
+    if (style.maps.x>.5) {
+        // A discrete PMX toon strip must not re-threshold the antialiased bands.
+        float3 dark=maps.rampMap.sample(linearTap,float2(.5,.90)).rgb;
+        float3 light=maps.rampMap.sample(linearTap,float2(.5,.10)).rgb;
+        painted=mix(dark,light,tone);
+    }
+    // Preserve three separate authored colors. Scene radiance enters before
+    // the ramps, so blue moonlight moves the terminator as well as the rim.
+    float3 keyColor=a.key.rgb*scene.key.w*mix(1.,scene.key.rgb,skin?.83:.91);
+    float3 shade=mix(float3(1.),a.shadow.rgb,saturate(a.shadow.a*b.response.x));
+    float3 firstShade=mix(shade,keyColor,.39)*mix(1.,sqrt(scene.fill.rgb),.43);
+    float3 secondShade=mix(shade,scene.shadow.rgb,saturate(scene.shadow.w*b.response.x*.65));
+    float3 hue=mix(secondShade,firstShade,smoothstep(.03,.50,tone));
+    hue=mix(hue,keyColor,smoothstep(.48,.99,tone))*mix(float3(1.),painted,face?.035:skin?.12:.24);
+    float fill=saturate(.5+.5*dot(n,normalize(f.fillPosition.xyz-p)));
+    float3 reflected=nprIrradiance(n,f)*f.levels.y*(.83+.22*style.ambient.g);
+    reflected+=scene.fill.rgb*(scene.fill.w*f.levels.x*fill*.83);
+    float3 colored=scene.bounce.rgb*(scene.bounce.w*(.032+.31*saturate(-n.y))*saturate(f.effects.x));
+#if COMPANION_RAYS
+    // Bounce off the floor only arrives where no skinned surface is in the way.
+    // One short ray for the downward half, so folds and chin keep their depth.
+    if (!face && n.y<.12 && f.effects.x>1.5)
+        colored*=mix(.34,1.26,backVisibility(p,n,nprSafe(float3(.42*n.x,-1.,.42*n.z)),rig));
+#endif
+    reflected+=colored;
+    float3 indirect=base*reflected*b.response.w;
+    float water=dot(f.landscapes.xyz,float3(1.));
+    indirect+=base*f.bounceColor.rgb*water*(.024+.061*saturate(-n.y));
+    float3 direct=base*energy*hue*a.key.w*b.response.z;
+    float towards=sign(f.windowPosition.x);
+    float side=smoothstep(-.098,.115,rel.x*towards);
+    float3 highlight=0.;
+    float3 specTint=mix(sqrt(base),float3(1.),.47);
+    float4 shine=b.highlights;
+    float ndh=saturate(dot(normal,h));
+    if (fabric) {
+        float3 keyUnit=energy*hue*a.key.w*b.response.z;
+        float3 fillUnit=reflected*b.response.w;
+        KnitPaint knit=nprKnit(uv,p,n,h,basis,nl,nv,dye,style.specular,material.z,
+                              saturate(alpha),sheer,keyUnit,fillUnit,a,b);
+        direct=knit.direct*mix(float3(.65,.61,.75),float3(1.),visibility);
+        indirect=knit.indirect;
+        highlight=knit.sheen;
+        if (sheer) {
+            coverage=knit.coverage;
+            // A veil in front of the light glows in the colour of that light.
+            float3 behind=nprSafe(f.windowPosition.xyz-p);
+            float through=pow(saturate(dot(-v,behind)*.5+.5),3.)*(.45+.55*(1.-nv));
+            indirect+=scene.rim.rgb*scene.rim.w*sqrt(base)*(.17*through*f.levels.z);
+        }
+    } else if (layer==Ink) {
+        direct=base*.94; indirect=0.;
+    } else if (eyes) {
+        float3 dome=nprSafe(n*.54+forward*.46+up*.04);
+        float iris=layer==Iris?1.:0.;
+        float lift=smoothstep(-.004,.018,-dot(rel,up));
+        float pupil=smoothstep(.025,.16,y);
+        float lid=smoothstep(.001,.016,dot(rel,up));
+        float sparkle=(bits&32)!=0?0.:cornealHighlight(dome,v,k)*shine.x;
+        float3 ocular=mix(float3(1.),keyColor,mix(.59,.37,iris));
+        direct=base*ocular*mix(.90+.09*visibility,.74+.14*visibility+.20*lift,iris);
+        direct*=mix(float3(1.),float3(.64,.62,.76),lid);
+        indirect=base*(.049+.061*iris*lift)*sqrt(scene.rim.rgb);
+        highlight=iris*(scene.key.rgb*sparkle+sqrt(base)*(.084*lift*pupil));
+    } else if (skin) {
+        if (face) {
+            // Preserve red in the penumbra without greying the eye sockets.
+            float2 local=float2(abs(dot(rel,right)),dot(rel,up));
+            float2 cheek=(local-float2(.052,-.030))*float2(43.,66.);
+            float blush=exp2(-dot(cheek,cheek));
+            direct*=mix(float3(1.),float3(1.09,.82,.86),blush)*faceAO;
+            direct*=mix(float3(1.),firstShade,fringe*.60);
+            float temple=smoothstep(.046,.093,local.x);
+            float brow=smoothstep(.003,.049,local.y);
+            direct*=1.-.14*brow-.10*temple;
+            indirect+=scene.rim.rgb*sqrt(base)*(.058+.10*side)*(1.-brow)*faceKey;
+        } else {
+            float neck=smoothstep(-.228,-.143,dot(rel,up))
+                *(1.-smoothstep(.046,.093,abs(dot(rel,right))));
+            float jawShadow=neck*(1.-visibility);
+            float wrap=(1.-visibility)*(1.-neck)*smoothstep(-.44,.24,nl);
+            direct*=mix(float3(1.),float3(.865,.765,.811),wrap);
+            direct*=mix(float3(1.),float3(.78,.62,.76),jawShadow);
+            indirect*=1.-.27*jawShadow;
+        }
+        indirect*=mix(float3(.86,.79,.98),float3(1.),tone);
+        direct+=base*float3(.119,.026,.055)*(1.-tone)*(.55+.18*f.surfaceOptions.z);
+        float spec=nprRamp(pow(saturate(dot(n,h)),18.),b.gloss,.022);
+        highlight=shine.x*float3(1.,.74,.68)*(.61*spec+.43*pow(1.-nv,3.));
+        if (face) {
+            float2 nose=float2(dot(rel,right)-.0018*dot(k,right),dot(rel,up)+.026);
+            float tip=exp2(-dot(nose*float2(260.,495.),nose*float2(260.,495.)));
+            highlight+=scene.key.rgb*(.16*tip*faceKey*saturate(dot(forward,v)));
+        }
+    } else if (hair) {
+        HairPaint locks=nprHairPaint(n,up,right,rel,h,basis,flow,mask,base,nl,visibility,b);
+        hairGroove=locks.groove;
+        direct*=locks.pigment;
+        direct+=float3(.037,.011,.067)*(1.-tone)*sqrt(y);
+        direct+=base*float3(.095,.021,.012)*smoothstep(.65,.98,flow.z);
+        direct*=mix(1.,.72+.39*side,.60*gold);
+        indirect*=.77+.21*visibility;
+        // Transmission through flyaway ends responds to the back light,
+        // independently of both highlight bands and the outer rim.
+        float3 back=nprSafe(f.windowPosition.xyz-p);
+        float scatter=smoothstep(.4,.99,dot(-back,v))*pow(1.-nv,2.);
+        indirect+=scene.rim.rgb*sqrt(base)*(.034+.098*smoothstep(.54,.96,flow.z))*scatter*mask.g;
+        highlight=locks.glint*mix(scene.key.rgb,scene.rim.rgb,.36);
+        highlight+=scene.rim.rgb*pow(saturate(dot(n,back)+.43),3.)*(.075+.15*side)*mask.r;
+        highlight/=1.+1.25*max(highlight.x,max(highlight.y,highlight.z));
+    } else if (style.weave.w<0.) {
+        // Plush backing beneath the shell groom. Keep the core matte at all LODs.
+        highlight=sqrt(base)*(.012+.053*pow(1.-nv,2.)*smoothstep(-.34,.58,nl));
+    } else {
+        // Lumine's satin, ivory cloth and bronze inlay share an atlas. Isolate
+        // ochre in the original linear paint, before applying the light palette.
+        float trim=0.;
+        if ((layer==Cloth || layer==Silk) && style.maps.y>=0.) {
+            float green=dye.g/max(.01,dye.r);
+            trim=smoothstep(.10,.28,dye.r-dye.b)*smoothstep(.025,.114,dye.g-dye.b)
+                *smoothstep(.35,.56,green)*(1.-smoothstep(.74,.86,green));
+        }
+        float metalness=layer==MetalTrim?1.:trim;
+        float edgeView=1.-nv, keyLit=smoothstep(-.25,.62,nl);
+        float grazing=edgeView*edgeView*keyLit;
+
+        float3 lightSide=nprSafe(f.fillPosition.xyz-p);
+        float3 coolTint=mix(a.cool.rgb,scene.rim.rgb,.76);
+        float3 warmTint=mix(a.warm.rgb,scene.key.rgb,.82);
+        // Keep the lobe on the facet as the micro weave crosses subpixel scale.
+        float3 polished=reflect(-v,nprSafe(mix(n,normal,.14)));
+        float reflectedKey=dot(polished,k);
+        float reflectedSky=dot(polished,lightSide);
+        // Silk and cloth take their shapes from the rig's folds and weave.
+        // Only the weave changes at fine texture LODs, never the main crease.
+        if (layer==Cloth || layer==Silk) {
+            float occluded=(1.-tone)*.68+.32*(1.-visibility);
+            float whiteGround=smoothstep(.30,.74,y);
+            float3 foldHue=mix(float3(1.),float3(.84,.85,1.06),
+                               occluded*(.42+.58*whiteGround)*(1.-trim));
+            direct*=foldHue*(1.+micro.z*(layer==Cloth?.036:.019));
+            indirect*=mix(float3(1.),coolTint,.35*occluded);
+            float nap=style.weave.w*edgeView*grazing;
+            if (layer==Silk) {
+                // The warp reverses on mirrored UV islands. Even lobes keep
+                // the reflected ribbon aligned to the same physical axis.
+                float warp=dot(basis.b,h);
+                float transverse=dot(basis.t,h);
+                float crease=nprBand(warp,shine.y*(.62+.42*rough));
+                float weftLobe=nprBand(abs(warp)-(.20+abs(shine.w)),shine.z);
+                float body=smoothstep(.32,.94,ndh)*(1.-.62*transverse*transverse);
+                float satin=body*(.80*crease+.27*weftLobe);
+                float glint=mix(satin,nprRamp(satin,b.gloss,.026),.46);
+                highlight=shine.x*specTint*(warmTint*glint*keyLit+coolTint*nap);
+            } else {
+                // Diffuse cloth has a narrow grazing nap and no pin-point glint.
+                float broad=smoothstep(.49,.94,ndh)*keyLit;
+                highlight=shine.x*sqrt(base)*(.22*broad*(1.-.46*rough)+coolTint*nap);
+            }
+            // Thin paint receives transmitted light on the side away from the key.
+            // Preserve the existing alpha coverage test and opaque PMX depth.
+            float thin=(1.-smoothstep(.32,.95,alpha))*(1.-trim);
+            indirect+=sqrt(base)*warmTint*(.13*thin*smoothstep(.04,.82,-nl));
+        } else if (layer==Leather) {
+            float roll=smoothstep(.59,.94,reflectedKey);
+            float glaze=nprBand(reflectedKey-.88,shine.z*(.56+rough));
+            float polish=mix(roll,nprRamp(roll,b.gloss,.02),.59);
+            direct*=1.+.03*micro.z;
+            highlight=shine.x*specTint*(warmTint*(.54*polish+.26*glaze)*keyLit
+                      +coolTint*.34*grazing);
+        } else if (layer==Jewel) {
+            float facet=nprBand(reflectedSky-.52,shine.z);
+            float flash=smoothstep(.90,.995,reflectedKey);
+            float stone=max(.42*facet,flash);
+            // Retain the painted core under two distinct reflected cuts.
+            direct*=.86+.14*tone;
+            indirect+=base*coolTint*(.16*edgeView);
+            highlight=shine.x*specTint*(mix(stone,nprRamp(stone,b.gloss,.024),.54)
+                      +.16*grazing);
+        }
+        if (layer==MetalTrim || layer==Cloth || layer==Silk) {
+            // An illustrated conductor reflects a warm strip, a narrow cool
+            // secondary cut and a darker interval. Both move with the camera.
+            float width=layer==MetalTrim?shine.y:.129;
+            float narrow=layer==MetalTrim?shine.z:.046;
+            float strip=nprBand(reflectedKey-.58,width);
+            float cut=nprBand(reflectedSky-.42,narrow);
+            float polish=smoothstep(.83,.996,reflectedKey);
+            float3 metalTint=mix(sqrt(base),specTint,.46);
+            float3 glints=warmTint*(.61*strip+.72*polish)+coolTint*(.40*cut+.12*grazing);
+            direct*=mix(1.,.57+.27*smoothstep(-.31,.23,reflectedKey),metalness);
+            highlight=mix(highlight,metalTint*glints*(layer==MetalTrim?shine.x:.84),metalness);
+        }
+        if (style.maps.y>.5 && f.effects.w>.5) {
+            float3 sphere=maps.sphereMap.sample(s,.5+.49*nprView(n,f).xy).rgb;
+            if (style.maps.y<1.5) direct*=mix(float3(1.),sphere,.33);
+            else highlight+=sphere*(.043+.31*metalness);
+        }
+        if (f.effects.w>.5 && (metalness>.04 || layer==Jewel || layer==Leather)) {
+            float3 reflected=nprProbe(environment,polished,rough);
+            float strength=.22*metalness+(layer==Jewel?.17:layer==Leather?.037:0.);
+            #if COMPANION_RAYS
+            // Clip the reflected window where another skinned surface blocks
+            // the ray. No traversal for diffuse cloth or rough, unlit trim.
+            if (strength>.10 && rough<.52 && dot(polished,n)>.03)
+                reflected*=mix(.38,1.,backVisibility(p,n,polished,rig));
+            #endif
+            highlight+=reflected*specTint*strength*(.70+.30*edgeView);
+        }
+    }
+    float glossMask=hair?smoothstep(.018,.27,mask.r)*(.85+.15*mask.r):mask.r;
+    highlight*=glossMask*(.32+.68*visibility);
+    float3 warmEdge=mix(a.warm.rgb,scene.bounce.rgb,.81);
+    float3 coolEdge=mix(a.cool.rgb,scene.rim.rgb,.93)*scene.rim.w;
+    float3 rim=(warmEdge*(a.warm.a*lines.r)+coolEdge*(a.cool.a*lines.g))
+                *f.levels.z*b.edge.w*mask.g*(1.-.75*ao);
+    if (!sheer && !eyes && layer!=Ink) {
+        // Broad area-source return behind the narrow screen-space rim.
+        // It extends into lock interiors, and is cut by opposing normals.
+        float3 back=nprSafe(f.windowPosition.xyz-p);
+        float wrap=pow(saturate(dot(n,back)+.48),2.);
+        float grazing=pow(1.-nv,1.65);
+        float intensity=(.13+.87*grazing)*wrap*(.64+f.moods.w*.20);
+        float3 backspill=scene.rim.rgb*sqrt(base+.04)*intensity;
+        rim+=backspill*b.edge.w*mask.g*f.levels.z;
+        // The side facing the opening burns brightest, in a thin crisp line
+        // over the broad spill. It never spreads on to the front planes.
+        float crisp=smoothstep(.62,.93,1.-nv)*smoothstep(.02,.52,dot(n,back));
+        rim+=scene.rim.rgb*(sqrt(base)*.5+.28)*(crisp*scene.rim.w*(face?.34:.74))
+            *(.30+.70*side)*b.edge.w*mask.g*f.levels.z;
+        rim*=1.24+.52*side;
+    }
+#if COMPANION_RAYS
+    // Trace only lit edges, leaving the authored face sweep and ink intact.
+    if (any(rim > float3(.0001))) {
+        float3 windowDir=nprSafe(f.windowPosition.xyz-p);
+        if (dot(n,windowDir)>0.) rim*=backVisibility(p,n,windowDir,rig);
+    }
+#endif
+    // The DEBUG plate sweep restores one response per frame without
+    // changing lights, pose, exposure, camera or the underlying textures.
+    if (a.camera.z<2.) highlight=0.;
+    if (a.camera.z<4.) rim=0.;
+    float3 shaded=(direct+indirect+highlight)*(1.-(hair?.29:.16)*ao);
+    // Ink is composed before the rim. A lit edge retains its dark outside
+    // silhouette, and the lit filament remains on the inside of that line.
+    float structure=lines.b*mask.b;
+    if (face) structure*=1.44;
+    if (hair) {
+        float taper=.57+.43*smoothstep(.0,.18,flow.z)*(1.-smoothstep(.81,1.,flow.z));
+        structure=max(structure*taper,hairGroove*(.13+.068*(1.-tone)));
+    }
+    // Alpha stores remaining transmittance of hand-painted seam lines.
+    // Solid alpha on earlier RGB masks leaves the original linework intact.
+    float paintedLine=(1.-brushMask.a)*(face?.27:skin?.47:hair?.82:.70);
+    float inkWeight=a.camera.z<3.?0.:saturate(max(structure,paintedLine)*b.edge.z*(sheer?.4:1.));
+    float3 innerInk=mix(ink,base*float3(.34,.25,.41),hair?.12:skin?.31:.13);
+    float3 result=nprCurve(mix(shaded,innerInk,inkWeight)+rim*(1.-.54*inkWeight),a);
+    if (pass==0) result=expressionLight(result,p,face,layer==Iris && (bits&32)==0,f);
+    if (a.camera.z<1.) result=base*(.84+.15*saturate(nl));
+    if (pass==1) result=dye;
+    else if (pass==2) result=nprView(n,f)*.5+.5;
+    else if (pass==3) result=direct+highlight;
+    else if (pass==4) result=indirect;
+    else if (pass==5) result=visibility;
+    else if (pass==6) result=rough;
+    else if (pass==7) result=swatch(layer);
+    else if (pass==9) result=saturate(.5+(f.camera.x-cameraDepth(in.screen.z,f.camera.y,f.camera.z))*.97);
+    else if (pass==10) result=encodeDisplay(rim);
+    else if (pass==11) result=inkWeight;
+    else if (pass==12) result=hair?encodeDisplay(highlight):float3(0.);
+    else if (pass==13) result=hue*energy;
+    else if (pass==14) result=hair?flow:float3(0.);
+    else if (pass==15) result=encodeDisplay(direct);
+    else if (pass==16) result=encodeDisplay(highlight);
+    else if (pass==18) {
+        float2 dir=flow.xy*2.-1.;
+        float3 strand=hair?nprSafe(basis.t*dir.x+basis.b*dir.y):basis.t;
+        result=.5+.5*nprView(strand,f);
+    }
+    return half4(half3(result*coverage),half(coverage));
+}
+
+kernel void companionDockMeter(texture2d<half> hdr [[texture(0)]], texture2d<half> light [[texture(1)]],
+    constant Frame &f [[buffer(0)]], device float2 *out [[buffer(1)]],
+    constant float4 *regions [[buffer(2)]], uint index [[thread_position_in_grid]]) {
+    if (index>=64) return;
+    float4 region=regions[index/16];
+    if (region.z<=0.) { out[index]=0.; return; }
+    float2 grid=(float2(index%4,(index/4)%4)+.5)*.25-.5;
+    float2 uv=saturate(region.xy+grid*region.zw);
+    half4 subject=hdr.sample(linearTap,uv,level(0.));
+    float3 c=float3(subject.rgb+light.sample(linearTap,uv,level(0.)).rgb*(1.h-subject.a));
+    if (f.windowColor.w>.5) c=float3(dot(c,float3(.2126,.7152,.0722)));
+    float3 display=filmlike(c*exp2(f.grade.x),f.grade.y);
+    out[index]=float2(dot(display,float3(.2126,.7152,.0722)),
+                      max(display.r,max(display.g,display.b))-min(display.r,min(display.g,display.b)));
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# The one way to packages for a person who is not the administrator. dot-agent checks every word.
+exec /usr/bin/dot-agent packages "$@"

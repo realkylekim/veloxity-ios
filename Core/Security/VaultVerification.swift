@@ -57,6 +57,7 @@ final class VaultVerification:UIViewController,WKScriptMessageHandler {
             let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
             config.userContentController.add(WeakWidgetHandler(self),name:"verified")
             let widget = WKWebView(frame:.zero,configuration:config); widget.isOpaque = false
+            widget.navigationDelegate = secure
             widget.scrollView.isScrollEnabled = false; stack.addArrangedSubview(widget); widget.heightAnchor.constraint(equalToConstant:90).isActive = true
             widget.loadHTMLString("""
                 <meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:light dark}</style>
@@ -152,6 +153,11 @@ final class VaultVerification:UIViewController,WKScriptMessageHandler {
             }
         }
     }
+    /// Checks the certificate of everything the widget loads.
+    private final class Secure:NSObject,WKNavigationDelegate {
+        func webView(_ webView:WKWebView,respondTo challenge:URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition,URLCredential?) { await GuardedLine.answer(challenge) }
+    }
+    private let secure = Secure()
     func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
         if message.frameInfo.isMainFrame, let value = message.body as? String { token = value }
     }

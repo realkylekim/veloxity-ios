@@ -1,0 +1,211 @@
+// All Hallows • Looking through the west gallery of a candlelit abbey.
+// Back to front in linear light. Each plane has its own optical softness
+// and parallax. Coordinates are in viewport heights, with +Y pointing down.
+static float abbeyVapour(float2 p,float t,float quality) {
+    // Advect a coarse field through the finer wisps. No scrolling texture
+    // wraps, particle respawns or periodic changes to the overall exposure.
+    float2 q=p*float2(5.8,17.6)+float2(.032*t,4.7);
+    float n=grainField(q).z;
+    q+=float2(.37,-.61)*n;
+    float fog=n+.53*grainField(q*2.04+float2(-.038*t,1.6)).z;
+    if (quality>.5) fog+=.25*grainField(q*4.18+float2(.042*t,-3.)).z;
+    if (quality>1.5) fog+=.12*grainField(q*8.43-float2(.082*t,2.)).z;
+    return smoothstep(-1.22,1.14,fog);
+}
+
+// Two circular arcs sharing a spring line. The jambs continue down to the
+// floor, including when the camera looks past the side of the opening.
+static float abbeyArch(float2 p,float w,float h) {
+    float offset=.5*(h*h/w-w);
+    return length(float2(abs(p.x)+offset,min(0.,p.y)))-(w+offset);
+}
+
+// A connected roofline, masked downwards into the valley. At each cell
+// boundary both buildings continue below their eaves. No floating cutouts.
+static float abbeyRoof(float2 p,float seed,float aa) {
+    float id=floor(p.x);
+    float2 r=float2(hash21(float2(id,seed)),hash21(float2(id+47.,seed)));
+    float x=abs(fract(p.x)-.5);
+    float roof=.18+.98*r.x+(.11+.37*r.y)*(1.-2.*x);
+    float pinnacle=smoothstep(.71,.94,r.y);
+    float peak=max(0.,.78-3.35*x)*pinnacle;
+    float pitch=1.+2.5*pinnacle*step(.001,peak);
+    return smoothstep(-aa*pitch,aa*pitch,p.y+roof+peak);
+}
+
+// The tallest spire, side pinnacles and hood mouldings grow out of one
+// continuous belfry. X and Y are relative to the apex, in tower half-widths.
+static float3 abbeySpire(float3 sky,float2 p,float w,float aa,float glow,float mist,float day) {
+    float2 q=p/w;
+    float x=abs(q.x), y=q.y;
+    if (x>1.78 || y<-.38) return sky;
+    float a=aa/w;
+    float hood=saturate((y-2.23)/1.04);
+    float roof=max(x-(.206*y+.28*hood*hood),-y);
+    float parapet=band(y,3.20,3.54,.11)+.46*band(y,5.61,5.84,.12);
+    float hall=max(x-.92-.20*parapet,3.39-y);
+    float pier=abs(x-.95);
+    float pinnacle=max(pier-clamp((y-1.93)*.135,0.,.21),1.93-y);
+    float apron=.21*saturate((y-5.64)*2.3)+.19*saturate((y-7.9)*3.);
+    float buttress=max(x-1.07-apron,5.51-y);
+    float edge=min(min(roof,hall),min(pinnacle,buttress));
+    float shape=1.-smoothstep(-a,a,edge);
+    // Three arched openings separated by stone mullions.
+    float bay=abs(x-.52);
+    float lancet=min(abbeyArch(float2(bay,y-4.78),.151,.60),
+                     abbeyArch(float2(x,y-4.47),.186,.70));
+    float glass=1.-smoothstep(-a,a,max(lancet,y-5.42));
+    float sill=band(y,5.42,5.53,a);
+    float bars=band(y,4.83,4.93,a)+.70*band(y,5.19,5.28,a);
+    glass*=1.-.84*bars;
+    // The rose and its stone frame sit inside the lower bay. Use
+    // arched recesses and staggered setbacks to break the flat wall.
+    float rose=length(q-float2(0.,6.91));
+    float surround=band(rose,.52,.62,a)+.59*band(rose,.68,.74,a);
+    float spokes=min(min(x,abs(y-6.91)),.707*abs(x-abs(y-6.91)));
+    float petal=band(rose,.06,.48,a)*smoothstep(.0,.091,spokes);
+    float reveal=abbeyArch(float2(abs(x-.43),y-9.93),.24,.91);
+    float facing=smoothstep(-.26,.56,q.x);
+    float light=.34+.45*facing+.16*parapet+.32*sill+.17*smoothstep(-.24,0.,edge);
+    light+=.18*band(pier,.088,.15,a)-.17*band(bay,.14,.29,a);
+    light+=.36*surround-.26*(1.-smoothstep(.41,.52,rose));
+    light+=.48*band(y,7.86,7.98,a)-.23*band(y,8.,8.14,a);
+    light-=.28*(1.-smoothstep(-a,a,reveal));
+    light+=.38*band(reveal,.025,.103,a);
+    light+=.67*band(x,.91+apron,1.01+apron,a)*smoothstep(5.53,5.89,y)*facing;
+    light+=.34*band(x,.08*y,.10*y,a)*band(y,.31,3.35,a);
+    float3 stone=mix(float3(.017,.019,.048),float3(.125,.080,.092),day)*light;
+    stone+=float3(.26,.092,.029)*(1.-.55*day)*glow*glass*(.56+.38*band(x,-1.,.20,a));
+    stone+=float3(.23,.114,.06)*(1.-.45*day)*glow*petal;
+    stone+=mix(float3(.011,.023,.041),float3(.34,.175,.085),day)*facing*band(edge,-.069,.0,a);
+    stone+=mix(float3(.034,.039,.089),float3(.27,.175,.150),day)*mist;
+    return mix(sky,stone,shape);
+}
+
+// Soft warm light on stone and wax is distinct from the tiny flame. The
+// light pool and the wick share the same aperiodic two-scale intensity.
+static float3 abbeyCandle(float3 scene,float2 p,float h,float t,float aa) {
+    float2 flame=p+float2(0.,h+.010);
+    float2 breeze=grainField(float2(t*.74,5.9)).yz;
+    float power=.90+.10*breeze.y+.055*grainField(float2(2.24*t,3.)).z;
+    float3 ember=float3(1.,.285,.056)*power;
+    scene+=ember*.080*exp2(-715.*dot(flame,flame));
+    if (abs(p.x)>.033 || p.y< -h-.041 || p.y>.009) return scene;
+    float wax=band(p.x,-.006,.006,aa)*band(p.y,-h+.12*p.x,0.,aa);
+    float3 shell=float3(.028,.014,.017)+ember*(.072+.40*exp2(-129.*abs(p.y+h)));
+    shell*=1.-.41*smoothstep(.002,.006,p.x);
+    scene=mix(scene,shell,wax);
+    flame.x+=breeze.x*min(.0014,max(0.,.001-.12*flame.y));
+    float wick=length(flame*float2(1.,.44))-.0039-.085*flame.y;
+    float fire=1.-smoothstep(-aa,aa,wick);
+    return scene+fire*float3(1.62,.84,.28)*power+ember*.19*glint(flame*float2(1.,.71),.0108);
+}
+
+static float3 companionHalloween(float2 uv,constant Frame &f,thread float &depth) {
+    float t=f.eyeTime.w, quality=f.effects.z, day=1.-f.daylight.x;
+    float aspect=max(.22,f.world.w), span=min(aspect,1.16);
+    float side=f.headUp.w<0.?-1.:1.;
+    float pan=.82*tanh(f.keyPosition.w*side*1.22);
+    float zoom=clamp(f.camera.x-1.,-.54,1.);
+    float2 p=float2((uv.x-.5)*aspect*side,uv.y);
+    float2 pivot=float2(0.,.43);
+    float2 offset=float2(pan,.068*pan)+zoom*(p-pivot);
+    float2 vault=p+.006*offset, skyPlane=p+.020*offset;
+    float2 farPlane=p+.047*offset, belfry=p+.074*offset;
+    float2 gallery=p+.124*offset;
+    float pixel=max(fwidth(p.x),fwidth(p.y));
+    float focus=saturate(f.surfaceOptions.x)*(.88-.27*zoom);
+    float aa=max(.68*pixel,.00092)+.00072*focus;
+
+    // Silver breaks in the clouds illuminate a broad diagonal patch of sky.
+    float2 moon=vault-float2(.263*span,.213);
+    float2 scud=skyPlane+float2(0.,.173*skyPlane.x);
+    scud.y+=.036*grainField(scud*4.9+float2(.018*t,19.)).z;
+    float cirrus=abbeyVapour(scud,t,quality);
+    float gauze=abbeyVapour(float2(scud.x,scud.y*1.72-1.4),.66*t,quality);
+    float2 falloff=moon*float2(1.,1.23);
+    float silver=exp2(-27.*dot(falloff,falloff));
+    float dusk=exp2(-34.*(p.y-.48)*(p.y-.48));
+    float3 sky=mix(float3(.004,.004,.016)+float3(.051,.019,.054)*dusk,float3(.215,.165,.225)+float3(.33,.150,.070)*dusk,day);
+    sky+=mix(float3(.024,.036,.091),float3(.175,.090,.062),day)*cirrus*(.36+.64*silver);
+    sky+=mix(float3(.131,.186,.316),float3(.98,.52,.215),day)*silver*(.57+.43*gauze);
+    float r=min(.040,.079*span);
+    float distance=length(moon);
+    if (distance<r+.016) {
+        float2 m=moon/r;
+        float marble=.124*grainField(2.43*m).z+.053*grainField(6.85*m).z;
+        marble-=.123*smoothstep(.32,.63,grainField(m*3.74+8.).z);
+        float disc=1.-smoothstep(r-aa*1.38,r+aa*1.38,distance);
+        // By day the same place in the sky holds a low sun behind harvest haze.
+        float3 orb=mix(float3(.73,.795,.91)*(.93+marble-.17*m.y),float3(2.35,1.52,.74),day);
+        sky=mix(sky,orb,disc);
+    }
+    float silverEdge=moon.y+.13*moon.x+.024*(gauze-.5)+.022*(cirrus-.5);
+    float cloud=band(silverEdge,.007,.082,.025);
+    float3 veil=mix(float3(.054,.071,.152),float3(.34,.205,.175),day)*(.44+.83*gauze)+mix(float3(.067,.077,.097),float3(.52,.27,.12),day)*silver;
+    sky=mix(sky,veil,(.23+.72*cirrus)*cloud);
+    sky+=mix(float3(.069,.081,.117),float3(.42,.22,.09),day)*silver*gauze*exp2(-3060.*(silverEdge-.017)*(silverEdge-.017));
+    sky*=.68+.32*smoothstep(.06,.34,p.y)+.31*silver;
+
+    // A mist-filled valley. The rear houses drop in contrast before the
+    // gallery, so the spires still read when viewed from either shoulder.
+    float2 valley=farPlane+float2(0.,-.053*farPlane.x);
+    float fog=abbeyVapour(valley*float2(1.31,.90)+float2(2.3,3.1),-t,quality);
+    float ridge=.466+.052*grainField(float2(valley.x*5.4,2.3)).z+.023*grainField(float2(valley.x*19.,5.)).z;
+    float horizon=smoothstep(ridge-.018,ridge+.027,valley.y);
+    sky+=mix(float3(.077,.056,.110),float3(.36,.185,.105),day)*exp2(-52.*(valley.y-.415)*(valley.y-.415))*(.34+.66*fog);
+    sky=mix(sky,mix(float3(.032,.026,.076),float3(.245,.150,.135),day)*(.73+.42*fog),horizon);
+    float rear=abbeyRoof(float2(37.*valley.x,(valley.y-.523)*12.),8.4,aa*26.);
+    sky=mix(sky,mix(float3(.022,.021,.055)+float3(.024,.029,.057)*fog,float3(.140,.092,.108)+float3(.185,.108,.080)*fog,day),rear);
+    float haze=smoothstep(.27,.56,belfry.y)*(.21+.72*fog);
+    sky=abbeySpire(sky,belfry-float2(-.299*span,.171),min(.039,.063*span),aa,.41,haze,day);
+    sky=abbeySpire(sky,belfry-float2(.361*span,.288),min(.029,.045*span),aa*1.32,.15,haze+.21,day);
+    float town=abbeyRoof(float2(21.*belfry.x+.31,(belfry.y-.609)*12.7),38.,aa*17.);
+    sky=mix(sky,mix(float3(.007,.006,.021)+float3(.014,.012,.033)*fog,float3(.072,.044,.060)+float3(.130,.072,.058)*fog,day),town);
+    sky+=mix(float3(.040,.034,.074),float3(.175,.098,.066),day)*fog*band(belfry.y,.403,.614,.098);
+    sky+=mix(float3(.037,.032,.044),float3(.120,.062,.034),day)*exp2(-68.*abs(belfry.y-.541-.068*belfry.x+.050*(fog-.5)));
+
+    // A carved double-centred stone arch. Signed distances continue beyond
+    // the viewport, so the crown never detaches from either supporting pier.
+    float width=.469*span+.012+.397*(aspect-span);
+    // Keep the apex inside the viewport in portrait. On wide views,
+    // stretch the span without changing the spring height.
+    float arch=abbeyArch(float2(gallery.x*.231/width,gallery.y-.356),.231,.316);
+    float soft=1.1*aa+.00083*focus;
+    float wall=smoothstep(-soft,soft,arch);
+    float stone=grainField(gallery*float2(28.,42.)).z;
+    float bevel=band(arch,.003,.009,soft)+.57*band(arch,.024,.031,soft);
+    float3 masonry=mix(float3(.0075,.0058,.0205),float3(.050,.030,.044),day)*(.86+.19*stone);
+    masonry+=mix(float3(.023,.026,.060),float3(.175,.092,.064),day)*bevel*(.94-.71*smoothstep(-.112,.08,gallery.x));
+    masonry+=mix(float3(.02,.037,.069),float3(.185,.088,.040),day)*exp2(-190.*abs(arch))*(.53+silver);
+    sky=mix(sky,masonry,wall);
+    // A distant secondary opening in the stone balustrade. The upper
+    // coping will cover the top of each recess, even at the orbit limits.
+    float spacing=clamp(span*.137,.056,.129);
+    float bayX=(fract(gallery.x/spacing+.5)-.5)*spacing;
+    float niche=abbeyArch(float2(bayX,gallery.y-.773),spacing*.35,.063);
+    float3 recess=sky*.19+mix(float3(.007,.006,.022),float3(.038,.022,.034),day);
+    recess*=1.-.63*smoothstep(.75,.92,gallery.y);
+
+    // The altar shelf and its lights share one near plane. Reflected gold
+    // follows the upper bevel of the shelf and fades down the stone face.
+    float2 slab=gallery-float2(-.368*span,.662);
+    float seat=slab.y-.014*abs(slab.x);
+    float pool=exp2(-108.*slab.x*slab.x);
+    float3 granite=mix(float3(.0058,.0040,.0160),float3(.042,.025,.036),day)*(.91+.18*stone);
+    granite+=mix(float3(.013,.011,.025),float3(.170,.088,.052),day)*band(seat,0.,.013,soft);
+    granite+=float3(.008,.007,.020)*band(seat,.022,.027,soft);
+    granite+=float3(.011,.014,.034)*band(niche,.002,.006,soft)*(.47+.43*(bayX/spacing));
+    granite=mix(granite,recess,1.-smoothstep(-soft,soft,niche));
+    granite+=float3(.176,.047,.009)*(1.-.6*day)*pool*(band(seat,0.,.009,soft)+.24*exp2(-32.*abs(seat)));
+    sky=mix(sky,granite,smoothstep(-soft,soft,seat));
+    sky=abbeyCandle(sky,float2(slab.x+.019,seat),.035,t+7.,soft);
+    sky=abbeyCandle(sky,float2(slab.x,seat),.066,t,soft);
+    sky=abbeyCandle(sky,float2(slab.x-.022,seat),.025,t+1.3,soft);
+    // Reuse the same moving masks and antialiasing as the color planes.
+    depth=mix(80.,32.,max(horizon,rear));
+    depth=mix(depth,13.,town);
+    depth=mix(depth,3.8,wall);
+    depth=mix(depth,2.3,smoothstep(-soft,soft,seat));
+    return sky*(.52+.48*smoothstep(.022,.209,p.y))*(1.-.52*smoothstep(.71,1.,p.y));
+}

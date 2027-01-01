@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(NOT DEFINED STATION_VERSION)
+  set(STATION_VERSION "1.0.0")
+endif()
+set(PROJECT_VER "${STATION_VERSION}")
+project(starmesh_station)

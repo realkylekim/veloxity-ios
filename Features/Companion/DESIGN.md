@@ -1,0 +1,5 @@
+# Companion
+
+Animates and legacy Grok Companion are the interaction references: a full-bleed character stage, a compact dismiss/title row, spoken captions at the bottom, and only the controls needed for the current turn. Keep ordinary Voice independent. Material rules: original character and scene, black/warm slate stage, white/mint control accents, native SwiftUI GlassEffectContainer for interactive chrome only. No test panel, statistics, boxed portrait, or system TTS fallback. Reduced Motion disables scripted idle motion; never claim a language or animation system passed on physical hardware without evidence.
+
+December 15 revision: put the launcher directly before the phone action in the Dot header, use an opacity/translation arrival and exit with Reduce Motion respected, and hide it from accessibility and hit testing outside Dot. Keep the sole actual character in a full-screen selection stage with one prominent native glass CTA; do not add phantom characters. Conversation uses the fixed bottom native-glass composer, microphone and state-specific stop controls plus a portrait button to change character.

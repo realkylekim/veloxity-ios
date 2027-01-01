@@ -2,10 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>UIBackgroundModes</key>
+	<key>GiphyKey</key>
+	<string>$(GIPHY_API_KEY)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>audio</string>
-		<string>voip</string>
+		<string>si.veloxity.personal.index</string>
+		<string>si.veloxity.personal.refresh</string>
+		<string>xythera.chat.starmesh.*</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
@@ -49,34 +52,110 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>onion</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+			</dict>
+			<key>startpagel6srwcjlue4zgq3zevrujfaow726kjytqbbjyrswwmjzcqd.onion</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
 	</dict>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>See what you listen to and play music you ask for.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Find devices with Veloxity nearby for StarMesh, also without Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_starmesh-w._tcp</string>
+		<string>_starmesh-mc._tcp</string>
+		<string>_starmesh-mc._udp</string>
+		<string>_http._tcp</string>
+		<string>_veloxity-ai._tcp</string>
+		<string>_openai._tcp</string>
+		<string>_lmstudio._tcp</string>
+		<string>_ollama._tcp</string>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Read your calendar to plan around it, and add or change events when you agree.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo for a meal log or to attach to your conversation.</string>
+	<string>Take a photo for a meal log or your conversation, or scan someone’s StarMesh card.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Find people you mention and remind you of their birthdays.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Verify your identity before opening a locked conversation or offline vault.</string>
 	<key>NSHealthClinicalHealthRecordsShareUsageDescription</key>
 	<string>Import allergies and conditions from your clinical records for personal meal suggestions on this device.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Import measurements and blood type into your private Health profile to help personalize meal goals.</string>
+	<string>Import measurements and blood type for meal goals, and, if you turn it on, answer questions about your sleep and activity.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Health keeps meal and water logs locally and does not write samples to Apple Health.</string>
+	<key>NSHomeKitUsageDescription</key>
+	<string>See your lights and heating, and change them when you agree.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Find devices with Veloxity nearby for StarMesh, and reach models on your own network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Find nearby restaurants when you explore Places in Health.</string>
+	<string>Find nearby places, check the weather where you are and work out when to leave. If you turn it on, StarMesh also uses it to stay awake in the background, without looking at where you are.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Wake StarMesh again after iOS has closed Veloxity. Where you are is not looked at, stored or sent.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Dictate a message or record audio for an attachment.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Know whether you are walking, driving or still, and count your steps.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save the depth artwork you create to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos for a meal or chat, or reopen saved images in your depth album.</string>
+	<string>Choose photos for a meal or chat, reopen saved images, and, if you turn it on, search your photos on this device.</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>Veloxity writes your StarMesh card to an NFC tag and reads cards from tags.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>Veloxity measures how close another phone is, so that two people can exchange StarMesh cards by holding their phones together.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Read your reminders to plan with them, and add or finish them when you agree.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Transcribe your voice or Apple Watch recording for review, or send it hands-free during a voice conversation. Apple may process speech online.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+		<string>xythera.chat.computer</string>
+	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Fonts/Newsreader.ttf</string>
+		<string>Fonts/InstrumentSans.ttf</string>
+		<string>Fonts/InstrumentSans-Italic.ttf</string>
+		<string>Fonts/SourceSerif4.ttf</string>
+		<string>Fonts/SourceSerif4-Italic.ttf</string>
+		<string>Fonts/JetBrainsMono.ttf</string>
+		<string>Fonts/NotoSansTC.ttf</string>
+		<string>Fonts/NotoSerifTC.ttf</string>
+		<string>Fonts/NotoSansSC.ttf</string>
+		<string>Fonts/NotoSerifSC.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
+		<true/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+		<string>processing</string>
+		<string>fetch</string>
+		<string>location</string>
+		<string>bluetooth-central</string>
+		<string>bluetooth-peripheral</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

@@ -3,7 +3,7 @@ import UIKit
 /// The same illustrations appear at tile and sticker sizes. All geometry uses
 /// a 40 pt artboard so small details survive at display scale.
 @MainActor enum ToolArtwork: String, CaseIterable {
-    case files, agents, studio, history, plugins, settings, projects, scheduled, character, skills, vault, health
+    case files, agents, studio, history, plugins, settings, projects, scheduled, character, skills, vault, health, prompts, starmesh
 
     private static let cache = NSCache<NSString, UIImage>()
 
@@ -47,6 +47,13 @@ import UIKit
         }
         let white = 0xffffff
         switch self {
+        case .starmesh:
+            // A planet's edge, and three devices held together above it.
+            let edge = Path(arcCenter:CGPoint(x:20,y:52),radius:28,startAngle:.pi * 1.22,endAngle:.pi * 1.78,clockwise:true); edge.close()
+            fill(edge,0xf08a5c,0xb33a1c)
+            c.setLineCap(.round); c.setLineWidth(1.8); c.setStrokeColor(color(0xe7704e))
+            c.addLines(between:[CGPoint(x:8,y:18),CGPoint(x:21,y:7),CGPoint(x:33,y:16),CGPoint(x:8,y:18)]); c.strokePath()
+            ball(8,18,4.6,0xffc2a0,0xeb5f36); ball(21,7,5.4,0xffd9c2,0xe7704e); ball(33,16,4.6,0xffc2a0,0xeb5f36)
         case .health:
             let heart = Path()
             heart.move(to:CGPoint(x:20,y:36))
@@ -131,6 +138,23 @@ import UIKit
                 box(27,5,5,23,2.5,0xffaf74,0xfd3979)
                 box(26,21,7,8,2,0xedf6ff,0x8c88b0)
                 ball(29.5,32,5,0xff9aba,0xe20063)
+            }
+        case .prompts:
+            // A card with one blank still to fill in, and the pen for it.
+            tilt(-9) {
+                box(3,5,29,28,6,0xffb08a,0xd9502b)
+                box(6,8,23,22,4,white,0xffeadf)
+                box(9,12,17,2.5,1.2,0xc9bdb6,0xa99a92)
+                box(9,17,6,2.5,1.2,0xc9bdb6,0xa99a92)
+                box(17,16,9,4.5,2,0xff9a6b,0xe0562d)
+                box(9,22,12,2.5,1.2,0xc9bdb6,0xa99a92)
+            }
+            tilt(38) {
+                box(26,8,6,20,2,0x5b7bff,0x2b3fc4)
+                box(26,5,6,4,1.5,0xffd166,0xf29a2e)
+                let tip = Path()
+                tip.move(to:.init(x:26,y:27.5)); tip.addLine(to:.init(x:32,y:27.5)); tip.addLine(to:.init(x:29,y:34)); tip.close()
+                fill(tip,0xffe6c7,0x6b4a2e)
             }
         case .skills:
             tilt(-12) {

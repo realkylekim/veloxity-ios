@@ -1,0 +1,9 @@
+EasyList, EasyPrivacy and Fanboy's Annoyance List
+By the EasyList authors, https://easylist.to/
+
+Licensed under the Creative Commons Attribution-ShareAlike 3.0 Unported licence:
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Changes: converted into WebKit content rules by Scripts/Shield/build.py. Filters that
+WebKit cannot express are left out. The converted files, Resources/Shield/*.rules,
+are offered under the same licence.

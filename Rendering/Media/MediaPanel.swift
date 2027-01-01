@@ -3,13 +3,32 @@ import AVFoundation
 import AVKit
 import PhotosUI
 import UniformTypeIdentifiers
-import Vision
 
-private let fileLimit = 8 * 1024 * 1024
-
-final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate {
+/// The camera and the photo picker, inside the container that opened them.
+/// The attachment menu's glass grows into this panel and Back folds it again.
+/// Photos come from the system's out-of-process picker: the app never asks for
+/// the library and only receives what the person chose.
+final class MediaPanel: UIViewController {
+    nonisolated static let fileLimit = 8 * 1024 * 1024
     enum Mode { case camera, photos }
-    var choosePhotos:(()->Void)?
+
+    /// The menu this panel grows out of.
+    struct Origin {
+        /// In window coordinates, read again when the panel folds back.
+        let frame: () -> CGRect?
+        let radius: CGFloat
+        /// Hides the menu while the panel stands in for it.
+        let cover: (Bool) -> Void
+    }
+    private var origin: Origin?
+    private var folded = true
+    private var startFrame: CGRect?
+    private var targetFrame = CGRect.zero
+    private var targetRadius: CGFloat = 0
+    /// Laid out at full size from the start, so nothing reflows mid-morph.
+    private let content = UIView()
+    /// Runs once after the panel has gone, whatever closed it.
+    var onClose: (() -> Void)?
     weak var effortHost:EffortCameraHost?
     private var hardwareShutter:AVCaptureEventInteraction?
     private var cameraAccess:Task<Void,Never>?
@@ -19,14 +38,9 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
     private let back: (() -> Void)?
     private let receive: ([DraftFile]) -> Void
     private let panel = UIView()
-    private let flow = UICollectionViewFlowLayout()
-    private lazy var grid = UICollectionView(frame:.zero,collectionViewLayout:flow)
-    private var fullLibrary: PHFetchResult<PHAsset>?
-    private var recentPhotos: PHFetchResult<PHAsset>?
-    private var assets: PHFetchResult<PHAsset>? { expanded ? fullLibrary : recentPhotos }
-    private var selected = [PHAsset]()
-    private var expanded = false
-    private var transfer: MediaTransfer?
+    private var picker: PHPickerViewController?
+    private var chosen: [PHPickerResult] = []
+    private var transfer: PhotoImport?
     private var camera: CameraEngine?
     private var preview: AVCaptureVideoPreviewLayer?
     private var scanning = false
@@ -36,13 +50,11 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
     private let backButton = PressFeedbackButton(type:.custom)
     private let outside = UIButton(type:.custom)
     private let controlsToggle = PressFeedbackButton(type:.custom)
-    private var controlsExpanded = true
+    private var controlsExpanded = false
     private var cameraControls:[UIButton] { [flip,flash,scan] }
     private let expand = PressFeedbackButton(type:.custom)
     private let add = PressFeedbackButton(type:.custom)
-    private let manage = PressFeedbackButton(type:.custom)
     private let settings = PressFeedbackButton(type:.custom)
-    private let library = PressFeedbackButton(type:.custom)
     private let flip = PressFeedbackButton(type:.custom)
     private let scan = PressFeedbackButton(type:.custom)
     private let flash = PressFeedbackButton(type:.custom)
@@ -55,8 +67,6 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         self.back = back
         self.receive = receive
         super.init(nibName:nil,bundle:nil)
-        modalPresentationStyle = .overFullScreen
-        transitioningDelegate = self
     }
     required init?(coder:NSCoder) { fatalError() }
 
@@ -75,33 +85,20 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         panel.layer.cornerCurve = .continuous
         panel.backgroundColor = UIColor(white:0.085,alpha:1)
         view.addSubview(panel)
+        panel.addSubview(content)
         if mode == .photos {
-            flow.minimumInteritemSpacing = 1
-            flow.minimumLineSpacing = 1
-            grid.register(MediaTile.self,forCellWithReuseIdentifier:"tile")
-            grid.contentInsetAdjustmentBehavior = .never
-            grid.backgroundColor = .clear
-            grid.dataSource = self
-            grid.delegate = self
-            grid.showsVerticalScrollIndicator = false
-            panel.addSubview(grid)
-            button(expand,"allPhotos",nil,L10n.string("vault.media_panel.all_photos", table: .vault),#selector(toggleSize))
+            installPicker()
+            button(expand,"allPhotos",nil,L10n.string("vault.media_panel.all_photos", table: .vault),#selector(openFullPicker))
             button(add,"addMedia",nil,L10n.string("vault.media_panel.add", table: .vault),#selector(importSelection),primary:true)
-            button(manage,"manageAccess","photo.badge.plus",L10n.string("vault.media_panel.manage_access", table: .vault),#selector(editAccess))
             add.isHidden = true
-            manage.isHidden = true
         } else {
-            button(library,"choosePhotos","photo.on.rectangle",L10n.string("vault.media_panel.photos", table: .vault),#selector(showLibrary))
-            library.configuration?.title = L10n.string("vault.media_panel.photos", table: .vault)
-            library.isHidden = true
             button(flip,"switchCamera","arrow.triangle.2.circlepath",L10n.string("vault.media_panel.switch_camera", table: .vault),#selector(switchLens))
             button(flash,"flash","bolt.slash.fill",L10n.string("vault.media_panel.flash", table: .vault),#selector(toggleFlash))
             button(scan,"scanText","text.viewfinder",L10n.string("vault.media_panel.scan_text", table: .vault),#selector(toggleScan))
             button(shutter,"PhotoCapture",nil,L10n.string("vault.media_panel.take_photo", table: .vault),#selector(capture))
-            shutter.configuration?.title = nil
-            shutter.layer.borderWidth = 1
-            shutter.layer.borderColor = UIColor.white.withAlphaComponent(0.65).cgColor
-            shutter.layer.cornerRadius = 33
+            // Keep the full hit area, without the glass bezel or a second ring.
+            shutter.configuration = .plain()
+            shutter.backgroundColor = .clear
             let disk = UIView(frame:CGRect(x:7,y:7,width:52,height:52))
             disk.isUserInteractionEnabled = false
             disk.backgroundColor = .white
@@ -111,18 +108,24 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         }
         button(backButton,"mediaBack",back == nil ? "xmark":"chevron.backward",back == nil ? L10n.string("vault.media_panel.close", table: .vault):L10n.string("vault.depth_album.back", table: .vault),#selector(goBack))
         if mode == .camera {
-            button(controlsToggle,"cameraTools","xmark",controlsLabel,#selector(toggleControls))
+            button(controlsToggle,"cameraTools","plus",controlsLabel,#selector(toggleControls))
+            for control in cameraControls {
+                control.alpha = 0
+                control.isUserInteractionEnabled = false
+                control.accessibilityElementsHidden = true
+                control.isAccessibilityElement = false
+            }
         }
         button(settings,"mediaSettings","gearshape",L10n.string("vault.media_panel.settings", table: .vault),#selector(openSettings))
         settings.configuration?.title = L10n.string("vault.media_panel.settings", table: .vault)
         settings.isHidden = true
-        notice.font = UIFontMetrics.default.scaledFont(for:.systemFont(ofSize:17,weight:.medium),maximumPointSize:24)
+        notice.font = UIFontMetrics.default.scaledFont(for:.face(ofSize:17,weight:.medium),maximumPointSize:24)
         notice.textColor = .white
         notice.numberOfLines = 0
         notice.textAlignment = .center
         notice.adjustsFontForContentSizeCategory = true
-        panel.addSubview(notice)
-        panel.addSubview(spinner)
+        content.addSubview(notice)
+        content.addSubview(spinner)
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
         refresh()
     }
@@ -140,18 +143,18 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         config.contentInsets = .zero
         config.imagePadding = 6
         if let icon {
-            config.image = UIImage(systemName:icon,withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.medium))
+            config.image = UIImage(icon:icon,withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.medium))
         } else { config.title = title }
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { input in
             var output = input
-            output.font = UIFontMetrics.default.scaledFont(for:.systemFont(ofSize:17,weight:.semibold),maximumPointSize:21)
+            output.font = UIFontMetrics.default.scaledFont(for:.face(ofSize:17,weight:.semibold),maximumPointSize:21)
             return output
         }
         button.configuration = config
         button.accessibilityIdentifier = id
         button.accessibilityLabel = title
         button.addTarget(self,action:action,for:.touchUpInside)
-        panel.addSubview(button)
+        content.addSubview(button)
     }
 
     override func viewDidLayoutSubviews() {
@@ -163,58 +166,43 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         let width = min(max(0,safe.width-24),560,landscape ? room*4/3:room)
         let edge:CGFloat = min(22,width*0.06)
         let bottomInset = mode == .photos ? max(edge,bottom-safe.maxY) : edge
-        let maximumHeight = expanded || landscape ? room:min(room,width*4/3)
-        var height = maximumHeight
+        let height = landscape ? room : min(room,width*4/3)
         var controlHeight:CGFloat = 44
         if mode == .photos {
-            let columns = width > 480 ? 4:3
-            let spacing = flow.minimumInteritemSpacing
-            let scale = traitCollection.displayScale
-            let side = floor((width+spacing)/CGFloat(columns)*scale)/scale-spacing
-            let lineHeight = UIFont.preferredFont(forTextStyle:.body,compatibleWith:traitCollection).lineHeight
+            let lineHeight = UIFont.face(forTextStyle:.body,compatibleWith:traitCollection).lineHeight
             controlHeight = max(44,min(58,ceil(lineHeight)+20))
-            let footer = bottomInset+controlHeight+edge
-            if grid.contentInset.bottom != footer { grid.contentInset.bottom = footer }
-            if side > 0 {
-                let itemSize = CGSize(width:side,height:side)
-                if flow.itemSize != itemSize { flow.itemSize = itemSize }
-                // Fit short libraries to their actual rows. Longer collections
-                // scroll behind the controls with room to reveal the last row.
-                let count = visibleAssetCount
-                if count > 0 {
-                    let rows = (count+columns-1)/columns
-                    let content = CGFloat(rows)*side + CGFloat(rows-1)*flow.minimumLineSpacing
-                    height = min(maximumHeight,content+footer)
-                }
-            }
         }
-        // A safe-area or photo-library update may relayout this view partway
-        // through dismissal. Writing frame would undo the in-flight translation.
-        panel.bounds.size = CGSize(width:width,height:height)
-        panel.center = CGPoint(x:safe.midX,y:bottom-height/2)
-        panel.layer.cornerRadius = min(50,width*0.135)
+        targetFrame = CGRect(x:safe.midX-width/2,y:bottom-height,width:width,height:height)
+        targetRadius = min(50,width*0.135)
+        content.bounds.size = targetFrame.size
+        shape()
         // The accessible cancel target must never overlap a photo thumbnail.
         outside.accessibilityFrame = UIAccessibility.convertToScreenCoordinates(CGRect(x:0,y:0,width:view.bounds.width,height:bottom-height),in:view)
         let y = height-bottomInset-controlHeight
         backButton.frame = CGRect(x:edge,y:y+(controlHeight-44)/2,width:44,height:44)
         if mode == .camera {
             controlsToggle.frame = CGRect(x:width-edge-44,y:y,width:44,height:44)
-            preview?.frame = panel.bounds
+            preview?.frame = content.bounds
             let step = min(60,(y-edge)/3)
             for (i,b) in cameraControls.enumerated() {
                 b.bounds.size = controlsToggle.bounds.size
                 b.center = CGPoint(x:controlsToggle.center.x,y:controlsToggle.center.y-step*CGFloat(i+1))
+                if !controlsExpanded && b.alpha == 0 && !UIAccessibility.isReduceMotionEnabled {
+                    b.transform = CGAffineTransform(translationX: 0, y: step * CGFloat(i+1) * 0.52).scaledBy(x: 0.45, y: 0.45)
+                }
             }
             shutter.frame = CGRect(x:width/2-33,y:y-11,width:66,height:66)
             updateRotation()
         } else {
-            grid.frame = panel.bounds
+            picker?.view.frame = content.bounds
+            // The last row can scroll clear of the buttons floating over it.
+            let clear = bottomInset+controlHeight+edge
+            if picker?.additionalSafeAreaInsets.bottom != clear { picker?.additionalSafeAreaInsets.bottom = clear }
             let available = max(0,width-2*edge-54)
             let primaryWidth = min(max(84,add.intrinsicContentSize.width+28),max(44,(available-10)*0.5))
             let cap = max(0,available-(add.isHidden ? 0:primaryWidth+10))
             let w = min(cap,max(112,expand.intrinsicContentSize.width+36))
             expand.frame = CGRect(x:width-edge-w,y:y,width:w,height:controlHeight)
-            manage.frame = CGRect(x:edge,y:edge,width:44,height:44)
             add.frame = CGRect(x:edge+54,y:y,width:primaryWidth,height:controlHeight)
             for button in [expand,add] {
                 button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -223,9 +211,9 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         }
         spinner.center = CGPoint(x:width/2,y:height/2)
         let mid = (height-62)/2
-        notice.frame = CGRect(x:60,y:scanning ? 10:mid-81,width:width-120,height:scanning ? 64:108)
+        let messageY = mode == .camera && settings.isHidden ? height / 2 - 54 : mid - 81
+        notice.frame = CGRect(x:60,y:scanning ? 10:messageY,width:width-120,height:scanning ? 64:108)
         settings.frame = CGRect(x:(width-146)/2,y:mid+24,width:146,height:44)
-        library.frame = settings.frame
     }
 
     private var controlsLabel:String {
@@ -240,7 +228,7 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         let options:UIView.AnimationOptions = [.beginFromCurrentState,.allowUserInteraction]
         UIView.animate(withDuration:reduced ? 0 : 0.28,delay:0,usingSpringWithDamping:0.83,
                        initialSpringVelocity:0,options:options) {
-            self.controlsToggle.imageView?.transform = reveal ? .identity : CGAffineTransform(rotationAngle:.pi/4)
+            self.controlsToggle.imageView?.transform = reveal ? CGAffineTransform(rotationAngle:.pi/4) : .identity
         }
         for (index,button) in cameraControls.enumerated() {
             button.isUserInteractionEnabled = reveal
@@ -267,122 +255,76 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         cameraAccess?.cancel()
         hardwareShutter?.isEnabled = false
         transfer?.cancel()
-        dismiss(animated:true) { [camera] in
+        let returning = then != nil
+        fold(intoMenu:returning) { [camera] in
             camera?.stop()
             then?()
+            if !returning { self.onClose?() }
+            self.onClose = nil
         }
     }
     private func deliver(_ files:[DraftFile]) {
         TouchFeedback.shared.play(.confirm)
-        finish { [receive] in receive(files) }
+        guard !leaving else { return }
+        let done = onClose
+        onClose = { [receive] in done?(); receive(files) }
+        finish()
     }
-    @objc private func showLibrary() { finish(then:choosePhotos) }
     @objc private func openSettings() {
         if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
     @objc private func refresh() {
         guard !leaving else { return }
         if mode == .camera { startCamera(); return }
-        let status = PHPhotoLibrary.authorizationStatus(for:.readWrite)
-        expand.isHidden = true
-        if status == .notDetermined {
-            PHPhotoLibrary.requestAuthorization(for:.readWrite) { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
-            return
-        }
-        let allowed = status == .authorized || status == .limited
-        manage.isHidden = status != .limited
-        settings.isHidden = allowed || status == .restricted
-        grid.isHidden = !allowed
-        guard allowed else {
-            cancelTransfer()
-            selected = []
-            fullLibrary = nil
-            recentPhotos = nil
-            grid.reloadData()
-            add.isHidden = true
-            notice.text = L10n.string("vault.media_panel.allow_access_to_your_photos", table: .vault)
-            return
-        }
-        fullLibrary = PHAsset.fetchAssets(with: Self.fetchOptions(expanded:true))
-        recentPhotos = PHAsset.fetchAssets(with: Self.fetchOptions(expanded:false))
-        let previousCount = selected.count
-        selected.removeAll { fullLibrary?.index(of:$0) == NSNotFound }
-        if selected.count != previousCount { cancelTransfer() }
-        expand.isHidden = fullLibrary?.count == 0
-        updateEmptyNotice()
-        grid.reloadData()
-        updateSelection()
     }
-    @objc private func editAccess() {
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from:self) { [weak self] _ in
-            DispatchQueue.main.async { self?.refresh() }
-        }
+
+    private func configuration(_ inline:Bool) -> PHPickerConfiguration {
+        // Naming the library yields stable identifiers for the selection.
+        // It does not request, or need, permission to read that library.
+        var setup = PHPickerConfiguration(photoLibrary:.shared())
+        setup.filter = .any(of:[.images,.videos])
+        setup.selectionLimit = limit
+        setup.preferredAssetRepresentationMode = .current
+        setup.preselectedAssetIdentifiers = chosen.compactMap(\.assetIdentifier)
+        if inline {
+            setup.selection = limit == 1 ? .continuous : .continuousAndOrdered
+            setup.disabledCapabilities = [.search,.collectionNavigation,.selectionActions,.stagingArea]
+            setup.edgesWithoutContentMargins = .all
+        } else { setup.selection = limit == 1 ? .default : .ordered }
+        return setup
     }
-    @objc private func toggleSize() {
-        expanded.toggle()
-        updateEmptyNotice()
-        grid.setContentOffset(.zero, animated:false)
-        TouchFeedback.shared.play(expanded ? .expand:.retract)
-        let name = expanded ? L10n.string("vault.media_panel.recents", table: .vault):L10n.string("vault.media_panel.all_photos", table: .vault)
-        expand.configuration?.title = name
-        expand.accessibilityLabel = name
-        grid.reloadData()
+
+    private func installPicker() {
+        if let picker {
+            picker.willMove(toParent:nil)
+            picker.view.removeFromSuperview()
+            picker.removeFromParent()
+        }
+        let inline = PHPickerViewController(configuration:configuration(true))
+        inline.delegate = self
+        picker = inline
+        addChild(inline)
+        content.insertSubview(inline.view,at:0)
+        inline.didMove(toParent:self)
         view.setNeedsLayout()
-        UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0:0.38,delay:0,usingSpringWithDamping:0.88,initialSpringVelocity:0,options:.beginFromCurrentState) {
-            self.view.backgroundColor = self.expanded ? .black.withAlphaComponent(0.84):.clear
-            self.view.layoutIfNeeded()
-        }
-    }
-    private func updateEmptyNotice() {
-        guard assets?.count == 0 else { notice.text = nil; return }
-        notice.text = L10n.string(fullLibrary?.count == 0 ? "No photos or videos yet" : "No photos yet", table: .common)
     }
 
-    static func fetchOptions(expanded: Bool) -> PHFetchOptions {
-        let options = PHFetchOptions()
-        options.sortDescriptors = [NSSortDescriptor(key:"creationDate",ascending:false)]
-        let types: [PHAssetMediaType] = expanded ? [.image, .video] : [.image]
-        options.predicate = NSPredicate(format:"mediaType IN %@", types.map(\.rawValue))
-        if !expanded { options.fetchLimit = 66 }
-        return options
+    @objc private func openFullPicker() {
+        guard transfer == nil, presentedViewController == nil else { return }
+        TouchFeedback.shared.play(.expand)
+        let full = PHPickerViewController(configuration:configuration(false))
+        full.overrideUserInterfaceStyle = .dark
+        full.delegate = self
+        present(full,animated:true)
     }
 
-    private var visibleAssetCount:Int { assets?.count ?? 0 }
-    func collectionView(_ collectionView:UICollectionView,numberOfItemsInSection section:Int) -> Int {
-        visibleAssetCount
-    }
-    func collectionView(_ collectionView:UICollectionView,cellForItemAt indexPath:IndexPath) -> UICollectionViewCell {
-        let tile = collectionView.dequeueReusableCell(withReuseIdentifier:"tile",for:indexPath) as! MediaTile
-        if let asset = assets?[indexPath.item] {
-            tile.accessibilityIdentifier = "mediaItem.\(indexPath.item)"
-            tile.configure(asset,side:flow.itemSize.width*traitCollection.displayScale)
-            tile.mark(selected.firstIndex(of:asset))
-        }
-        return tile
-    }
-    func collectionView(_ collectionView:UICollectionView,didSelectItemAt indexPath:IndexPath) {
-        grid.deselectItem(at:indexPath,animated:false)
-        guard let asset = assets?[indexPath.item] else { return }
-        if let index = selected.firstIndex(of:asset) {
-            selected.remove(at:index)
-            TouchFeedback.shared.play(.photoRemove)
-        } else if selected.count < limit {
-            selected.append(asset)
-            TouchFeedback.shared.play(.photoAdd)
-        } else {
-            TouchFeedback.shared.play(.warning)
-            report(String.localizedStringWithFormat(L10n.string("vault.media_panel.select_up_to_items", table: .vault),limit))
-            return
-        }
-        updateSelection(animated:!UIAccessibility.isReduceMotionEnabled)
-    }
     private func updateSelection(animated:Bool = false) {
-        let count = selected.count
+        let count = chosen.count
         let appearing = add.isHidden && count > 0
         add.isHidden = count == 0
         if count > 0 {
-            let font = UIFontMetrics(forTextStyle:.headline).scaledFont(for:.systemFont(ofSize:19,weight:.medium),maximumPointSize:23)
-            add.configuration?.image = UIImage(systemName:"\(count).circle.fill",withConfiguration:UIImage.SymbolConfiguration(font:font))
+            let font = UIFontMetrics(forTextStyle:.headline).scaledFont(for:.face(ofSize:19,weight:.medium),maximumPointSize:23)
+            add.configuration?.image = UIImage(icon:"\(count).circle.fill",withConfiguration:UIImage.SymbolConfiguration(font:font))
             add.accessibilityValue = count.formatted()
         }
         view.setNeedsLayout()
@@ -392,32 +334,27 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
             UIView.animate(withDuration:0.28,delay:0,usingSpringWithDamping:0.84,initialSpringVelocity:0,
                            options:[.allowUserInteraction,.beginFromCurrentState]) { self.add.transform = .identity }
         }
-        for index in grid.indexPathsForVisibleItems {
-            if let assets, index.item < assets.count {
-                (grid.cellForItem(at:index) as? MediaTile)?.mark(selected.firstIndex(of:assets[index.item]),animated:animated)
-            }
-        }
     }
     private func cancelTransfer() {
         let previous = transfer
         transfer = nil
         previous?.cancel()
         spinner.stopAnimating()
-        grid.isUserInteractionEnabled = true
+        picker?.view.isUserInteractionEnabled = true
         add.isEnabled = true
     }
     @objc private func importSelection() {
-        guard transfer == nil else { return }
+        guard transfer == nil, !chosen.isEmpty else { return }
         spinner.startAnimating()
-        grid.isUserInteractionEnabled = false
+        picker?.view.isUserInteractionEnabled = false
         add.isEnabled = false
-        let active = MediaTransfer()
+        let active = PhotoImport()
         transfer = active
-        active.read(selected[...]) { [weak self,weak active] files,message in
+        active.read(chosen[...]) { [weak self,weak active] files,message in
             guard let self,!leaving,let active,transfer === active else { return }
             transfer = nil
             spinner.stopAnimating()
-            grid.isUserInteractionEnabled = true
+            picker?.view.isUserInteractionEnabled = true
             add.isEnabled = true
             if let message { report(message) } else { deliver(files) }
         }
@@ -427,7 +364,6 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
     private func startCamera() {
         guard AVCaptureDevice.default(for:.video) != nil else {
             notice.text = L10n.string("vault.media_panel.camera_unavailable", table: .vault)
-            library.isHidden = false
             return
         }
         let status = AVCaptureDevice.authorizationStatus(for:.video)
@@ -441,7 +377,6 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
             cameraAccess?.cancel()
             hardwareShutter?.isEnabled = false
             camera?.stop()
-            library.isHidden = true
             camera = nil
             preview?.removeFromSuperlayer()
             setCameraReady(false)
@@ -451,16 +386,15 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
         }
         guard camera == nil else { return }
         settings.isHidden = true
-        library.isHidden = true
         notice.text = nil
         let engine = CameraEngine()
         camera = engine
         configureCameraControl(engine)
         let layer = AVCaptureVideoPreviewLayer(session:engine.session)
         layer.videoGravity = .resizeAspectFill
-        panel.layer.insertSublayer(layer,at:0)
+        content.layer.insertSublayer(layer,at:0)
         preview = layer
-        layer.frame = panel.bounds
+        layer.frame = content.bounds
         configureLens(.back)
     }
     // Camera Control is scoped to this authorized, user-initiated capture session.
@@ -510,7 +444,6 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
             spinner.stopAnimating()
             guard let device else {
                 notice.text = L10n.string("vault.media_panel.camera_unavailable", table: .vault)
-                library.isHidden = false
                 return
             }
             front = device.position == .front
@@ -528,7 +461,7 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
     @objc private func switchLens() { configureLens(front ? .back:.front) }
     @objc private func toggleFlash() {
         flashOn.toggle()
-        flash.configuration?.image = UIImage(systemName:flashOn ? "bolt.fill":"bolt.slash.fill")
+        flash.configuration?.image = UIImage(icon:flashOn ? "bolt.fill":"bolt.slash.fill")
         flash.accessibilityTraits = flashOn ? [.button,.selected]:.button
     }
     @objc private func toggleScan() {
@@ -570,304 +503,157 @@ final class MediaPanel: UIViewController, UICollectionViewDataSource, UICollecti
     }
 }
 
-extension MediaPanel:UIViewControllerTransitioningDelegate {
-    func animationController(forPresented presented:UIViewController,presenting:UIViewController,
-                             source:UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        MediaRise(entering:true)
-    }
-    func animationController(forDismissed dismissed:UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        MediaRise(entering:false)
+// MARK: - Morph
+
+extension MediaPanel {
+    /// Grows out of the menu inside the same screen. Without a menu it rises.
+    func open(in host:UIViewController,from origin:Origin?) {
+        self.origin = origin
+        // Read the menu before the keyboard starts to carry it away.
+        let start = origin?.frame()
+        host.view.window?.endEditing(true)
+        host.addChild(self)
+        view.frame = host.view.bounds
+        view.autoresizingMask = [.flexibleWidth,.flexibleHeight]
+        host.view.addSubview(view)
+        didMove(toParent:host)
+        unfold(from:start)
     }
 
-    private final class MediaRise:NSObject,UIViewControllerAnimatedTransitioning {
-        let entering:Bool
-        init(entering:Bool) { self.entering = entering }
-        func transitionDuration(using context:UIViewControllerContextTransitioning?) -> TimeInterval {
-            UIAccessibility.isReduceMotionEnabled ? 0.16 : entering ? 0.45 : 0.26
-        }
-        func animateTransition(using context:UIViewControllerContextTransitioning) {
-            guard let controller = context.viewController(forKey:entering ? .to : .from) as? MediaPanel,
-                  let root = context.view(forKey:entering ? .to : .from) else {
-                context.completeTransition(false)
-                return
-            }
-            if entering {
-                root.frame = context.finalFrame(for:controller)
-                context.containerView.addSubview(root)
-                root.layoutIfNeeded()
-            }
-            let panel = controller.panel
-            let reduced = UIAccessibility.isReduceMotionEnabled
-            let delta = root.bounds.maxY - panel.center.y + panel.bounds.height / 2
-            let folded = CGAffineTransform(translationX:0,y:delta)
-            let arriving = entering
-            if arriving {
-                if reduced { root.alpha = 0 }
-                else { panel.transform = folded }
-            }
-            let changes = {
-                if reduced { root.alpha = arriving ? 1 : 0 }
-                else { panel.transform = arriving ? .identity : folded }
-            }
-            let finish: (Bool) -> Void = { _ in
-                let cancelled = context.transitionWasCancelled
-                if arriving == cancelled { root.removeFromSuperview() }
-                panel.transform = .identity
-                root.alpha = 1
-                context.completeTransition(!cancelled)
-            }
-            if entering && !reduced {
-                UIView.animate(withDuration:transitionDuration(using:context),delay:0,
-                               usingSpringWithDamping:0.91,initialSpringVelocity:0,
-                               options:.beginFromCurrentState, animations:changes,completion:finish)
-            } else {
-                UIView.animate(withDuration:transitionDuration(using:context),delay:0,
-                               options:[.beginFromCurrentState,.curveEaseIn],animations:changes,completion:finish)
-            }
-        }
+    /// For a sheet that leaves no room of its own to grow in.
+    func rise(over host:UIViewController) {
+        modalPresentationStyle = .overFullScreen
+        host.view.window?.endEditing(true)
+        host.present(self,animated:false) { self.unfold(from:nil) }
     }
-}
 
-private final class MediaTile: UICollectionViewCell {
-    private let image = UIImageView()
-    private var badge: UIVisualEffectView?
-    private let ordinal = UILabel()
-    private let duration = UILabel()
-    private var id: String?
-    private var request = PHInvalidImageRequestID
-    override init(frame:CGRect) {
-        super.init(frame:frame)
-        isAccessibilityElement = true
-        image.contentMode = .scaleAspectFill
-        image.clipsToBounds = true
-        contentView.addSubview(image)
-        ordinal.font = UIFontMetrics(forTextStyle:.footnote).scaledFont(for:.monospacedDigitSystemFont(ofSize:14,weight:.bold),maximumPointSize:20)
-        ordinal.adjustsFontForContentSizeCategory = true
-        ordinal.textAlignment = .center
-        ordinal.textColor = .white
-        duration.backgroundColor = UIColor.black.withAlphaComponent(0.52)
-        duration.layer.cornerRadius = 6
-        duration.clipsToBounds = true
-        duration.font = .monospacedDigitSystemFont(ofSize:13,weight:.semibold)
-        duration.textAlignment = .center
-        duration.textColor = .white
-        contentView.addSubview(duration)
-    }
-    required init?(coder:NSCoder) { fatalError() }
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        image.frame = bounds
-        if let badge {
-            let side = max(28,ceil(ordinal.font.lineHeight)+10)
-            badge.bounds.size = CGSize(width:side,height:side)
-            // Keep the first row clear of the panel’s continuous top corners.
-            let inset = min(12,bounds.width * 0.11)
-            badge.center = CGPoint(x:bounds.width-inset-side/2,y:inset+side/2)
-            if #unavailable(iOS 26) { badge.layer.cornerRadius = side/2 }
-            ordinal.frame = badge.bounds
+    private var reduced: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    private func unfold(from start:CGRect?) {
+        startFrame = start.map { view.convert($0,from:nil) }
+        view.layoutIfNeeded()
+        shape()
+        content.alpha = 0
+        let grows = startFrame != nil && !reduced
+        panel.alpha = startFrame == nil && !reduced ? 1 : 0
+        if reduced { folded = false; shape() }
+        // The panel takes the menu's place before it starts to look different.
+        UIView.animate(withDuration:grows ? 0.12 : 0.16,delay:0,options:[.curveEaseOut,.allowUserInteraction]) { self.panel.alpha = 1 } completion: { _ in
+            if !self.leaving { self.origin?.cover(true) }
         }
-        duration.frame = CGRect(x:bounds.width-66,y:bounds.height-26,width:60,height:20)
-    }
-    func configure(_ asset:PHAsset, side:CGFloat) {
-        let manager = PHImageManager.default()
-        manager.cancelImageRequest(request)
-        id = asset.localIdentifier
-        image.image = nil
-        let video = asset.mediaType == .video
-        duration.isHidden = !video
-        duration.text = String(format:"%d:%02d",Int(asset.duration)/60,Int(asset.duration)%60)
-        let name = video ? L10n.string("vault.media_panel.video", table: .vault):L10n.string("vault.media_panel.photo", table: .vault)
-        accessibilityLabel = [name,asset.creationDate?.formatted(),video ? duration.text:nil].compactMap{$0}.joined(separator:", ")
-        let options = PHImageRequestOptions()
-        options.isNetworkAccessAllowed = true
-        request = manager.requestImage(for:asset,targetSize:CGSize(width:side,height:side),contentMode:.aspectFill,options:options) { [weak self] bitmap,_ in
-            guard self?.id == asset.localIdentifier else { return }
-            self?.image.image = bitmap ?? UIImage(systemName:"icloud.slash")
+        UIView.animate(withDuration:0.24,delay:grows ? 0.1 : 0,options:[.curveEaseOut,.allowUserInteraction]) { self.content.alpha = 1 }
+        guard !reduced else { return }
+        UIView.animate(withDuration:0.5,delay:0,usingSpringWithDamping:0.82,initialSpringVelocity:0.2,options:[.allowUserInteraction]) {
+            self.folded = false
+            self.shape()
         }
+        UIAccessibility.post(notification:.screenChanged,argument:backButton)
     }
-    func mark(_ index:Int?, animated:Bool = false) {
-        let value = index.map { ($0+1).formatted() }
-        accessibilityTraits = index == nil ? [.image,.button]:[.image,.button,.selected]
-        accessibilityValue = value
-        image.alpha = index == nil ? 1:0.84
-        guard let value else {
-            badge?.removeFromSuperview()
-            badge = nil
-            ordinal.text = nil
+
+    private func fold(intoMenu:Bool,done:@escaping () -> Void) {
+        view.isUserInteractionEnabled = false
+        let finish = { [self] in
+            // A child also reports the presenter of its ancestors. Dismissing
+            // through that would close the whole screen underneath.
+            if parent == nil { dismiss(animated:false,completion:done); return }
+            willMove(toParent:nil)
+            view.removeFromSuperview()
+            removeFromParent()
+            done()
+        }
+        let menu = intoMenu ? origin?.frame().map { view.convert($0,from:nil) } : nil
+        guard !reduced, menu != nil || origin == nil else {
+            // Cancelled, or delivered: leave the screen instead of the menu.
+            if intoMenu { origin?.cover(false) }
+            UIView.animate(withDuration:0.2,delay:0,options:[.curveEaseIn,.beginFromCurrentState]) {
+                self.panel.alpha = 0
+                if !self.reduced { self.panel.transform = CGAffineTransform(translationX:0,y:18).scaledBy(x:0.93,y:0.93) }
+            } completion: { _ in finish() }
             return
         }
-        guard ordinal.text != value else { return }
-        ordinal.text = value
-        // Limit live glass to selected thumbnails, even while scrolling large libraries.
-        if badge == nil {
-            let surface = UIVisualEffectView()
-            surface.isUserInteractionEnabled = false
-            if #available(iOS 26,*) { surface.cornerConfiguration = .capsule() }
-            if #available(iOS 26,*), !UIAccessibility.isReduceTransparencyEnabled {
-                let glass = UIGlassEffect(style:.regular)
-                glass.tintColor = UIColor.black.withAlphaComponent(0.58)
-                surface.effect = glass
-            } else {
-                surface.backgroundColor = .black
-                surface.layer.borderWidth = 1
-                surface.layer.borderColor = UIColor.white.cgColor
-            }
-            surface.contentView.addSubview(ordinal)
-            contentView.addSubview(surface)
-            badge = surface
-            setNeedsLayout()
+        startFrame = menu
+        origin?.cover(false)
+        UIView.animate(withDuration:0.14,delay:0,options:[.curveEaseOut,.beginFromCurrentState]) { self.content.alpha = 0 }
+        if menu != nil {
+            UIView.animate(withDuration:0.16,delay:0.2,options:[.curveEaseInOut]) { self.panel.alpha = 0 }
         }
-        if animated, let badge {
-            layoutIfNeeded()
-            badge.transform = CGAffineTransform(scaleX:0.68,y:0.68)
-            UIView.animate(withDuration:0.27,delay:0,usingSpringWithDamping:0.8,initialSpringVelocity:0,
-                           options:[.allowUserInteraction,.beginFromCurrentState]) { badge.transform = .identity }
-        }
+        UIView.animate(withDuration:menu == nil ? 0.26 : 0.4,delay:0,usingSpringWithDamping:menu == nil ? 1 : 0.86,initialSpringVelocity:0,options:[.beginFromCurrentState]) {
+            self.folded = true
+            self.shape()
+        } completion: { _ in finish() }
+    }
+
+    /// Writes the container for the current state. A layout pass during the
+    /// morph repeats the same values, so it never interrupts the spring.
+    private func shape() {
+        let below = targetFrame.offsetBy(dx:0,dy:view.bounds.height-targetFrame.minY+8)
+        let frame = folded ? startFrame ?? below : targetFrame
+        panel.bounds.size = frame.size
+        panel.center = CGPoint(x:frame.midX,y:frame.midY)
+        panel.layer.cornerRadius = folded && startFrame != nil ? origin?.radius ?? targetRadius : targetRadius
+        content.center = CGPoint(x:frame.width/2,y:frame.height/2)
+        let scale: CGFloat = folded && startFrame != nil ? 0.94 : 1
+        content.transform = CGAffineTransform(scaleX:scale,y:scale)
     }
 }
 
-/// Import serially, keeping the user's selection order and bounding each iCloud resource.
-private final class MediaTransfer {
-    private var request: PHAssetResourceDataRequestID?
+extension MediaPanel: PHPickerViewControllerDelegate {
+    func picker(_ picker:PHPickerViewController,didFinishPicking results:[PHPickerResult]) {
+        guard !leaving else { return }
+        guard picker === self.picker else {
+            // The full picker. Cancel hands back what was already chosen.
+            let changed = !results.isEmpty && results.compactMap(\.assetIdentifier) != chosen.compactMap(\.assetIdentifier)
+            picker.dismiss(animated:true) { [weak self] in
+                guard let self, changed, !leaving else { return }
+                chosen = results
+                installPicker()
+                updateSelection()
+                importSelection()
+            }
+            return
+        }
+        // Results arrive with every tap. Keep the providers of earlier picks:
+        // preselected items return without one.
+        let known = Dictionary(chosen.compactMap { item in item.assetIdentifier.map { ($0,item) } },uniquingKeysWith:{ first,_ in first })
+        let next = results.map { $0.itemProvider.registeredTypeIdentifiers.isEmpty ? $0.assetIdentifier.flatMap { known[$0] } ?? $0 : $0 }
+        if next.count != chosen.count { TouchFeedback.shared.play(next.count > chosen.count ? .photoAdd : .photoRemove) }
+        if transfer != nil { cancelTransfer() }
+        chosen = next
+        updateSelection(animated:!UIAccessibility.isReduceMotionEnabled)
+    }
+}
+
+/// Reads the chosen items one at a time, in the order they were picked.
+private final class PhotoImport {
+    private var progress: Progress?
     private var stopped = false
     private var files = [DraftFile]()
-    func cancel() {
-        stopped = true
-        if let request { PHAssetResourceManager.default().cancelDataRequest(request) }
-    }
-    func read(_ assets:ArraySlice<PHAsset>, done:@escaping ([DraftFile],String?)->Void) {
-        guard let asset = assets.first else { done(files,nil); return }
-        let resources = PHAssetResource.assetResources(for:asset)
-        guard let resource = resources.first(where:{ [.fullSizePhoto,.fullSizeVideo].contains($0.type) }) ??
-                resources.first(where:{ [.photo,.video].contains($0.type) }) else { done([], "Could not open file"); return }
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
-        var data = Data()
-        var tooLarge = false
-        request = PHAssetResourceManager.default().requestData(for:resource,options:options,dataReceivedHandler:{ [weak self] part in
-            if tooLarge { return }
-            if data.count + part.count > fileLimit {
-                tooLarge = true
-                data.removeAll()
-                DispatchQueue.main.async { [weak self] in
-                    if let request = self?.request { PHAssetResourceManager.default().cancelDataRequest(request) }
-                }
-            } else { data.append(part) }
-        },completionHandler:{ [weak self] error in
-            DispatchQueue.main.async { [weak self,data,tooLarge] in
-                guard let self,!stopped else { return }
-                request = nil
-                guard !tooLarge else { done([],"Maximum file size is 8 MB"); return }
-                guard error == nil,!data.isEmpty else { done([],"Could not open file"); return }
-                let mime = UTType(resource.uniformTypeIdentifier)?.preferredMIMEType ?? "application/octet-stream"
-                files.append(DraftFile(name:resource.originalFilename,mime:mime,bytes:data))
-                read(assets.dropFirst(),done:done)
-            }
-        })
-    }
-}
+    func cancel() { stopped = true; progress?.cancel() }
 
-private final class CameraEngine: NSObject, AVCapturePhotoCaptureDelegate, AVCaptureSessionControlsDelegate {
-    private var controlPresentation:((Bool)->Void)?
-    func install(_ picker:AVCaptureIndexPicker,index:Int,selection:@escaping(Int)->Void,presentation:@escaping(Bool)->Void) {
-        queue.async { [self] in
-            guard session.supportsControls else { return }
-            picker.setActionQueue(queue) { value in DispatchQueue.main.async { selection(value) } }
-            picker.selectedIndex = index
-            guard session.canAddControl(picker) else { return }
-            controlPresentation = presentation
-            session.beginConfiguration()
-            session.setControlsDelegate(self,queue:queue)
-            session.addControl(picker)
-            session.commitConfiguration()
-        }
-    }
-    func sessionControlsDidBecomeActive(_ session:AVCaptureSession) {}
-    func sessionControlsWillEnterFullscreenAppearance(_ session:AVCaptureSession) { minimize(true) }
-    func sessionControlsWillExitFullscreenAppearance(_ session:AVCaptureSession) { minimize(false) }
-    func sessionControlsDidBecomeInactive(_ session:AVCaptureSession) { minimize(false) }
-    private func minimize(_ active:Bool) {
-        if let controlPresentation { DispatchQueue.main.async { controlPresentation(active) } }
-    }
-    let session = AVCaptureSession()
-    private let queue = DispatchQueue(label:"si.veloxity.chat.camera",qos:.userInitiated)
-    private let output = AVCapturePhotoOutput()
-    private var result: ((DraftFile?,String)->Void)?
-    private var scanning = false
-    static func lens(_ position:AVCaptureDevice.Position) -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera,for:.video,position:position)
-    }
-    func configure(_ position:AVCaptureDevice.Position,done:@escaping (AVCaptureDevice?)->Void) {
-        queue.async { [self] in
-            guard let device = Self.lens(position) ?? AVCaptureDevice.default(for:.video),
-                  let input = try? AVCaptureDeviceInput(device:device) else {
-                DispatchQueue.main.async { done(nil) }; return
+    func read(_ items:ArraySlice<PHPickerResult>, done:@escaping ([DraftFile],String?) -> Void) {
+        guard let item = items.first else { done(files,nil); return }
+        let provider = item.itemProvider
+        guard let id = provider.registeredTypeIdentifiers.first(where:{ name in
+            UTType(name).map { $0.conforms(to:.image) || $0.conforms(to:.movie) } == true
+        }), let type = UTType(id) else { done([],"Could not open file"); return }
+        // A file, not bytes: an oversized video is refused before it is read.
+        progress = provider.loadFileRepresentation(forTypeIdentifier:id) { [weak self] url,_ in
+            var bytes: Data?
+            var tooLarge = false
+            if let url {
+                let size = (try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0
+                tooLarge = size > MediaPanel.fileLimit
+                if !tooLarge { bytes = try? Data(contentsOf:url) }
             }
-            session.beginConfiguration()
-            session.sessionPreset = .photo
-            let previous = session.inputs.first
-            if let previous { session.removeInput(previous) }
-            if session.canAddInput(input) { session.addInput(input) }
-            else if let previous,session.canAddInput(previous) { session.addInput(previous) }
-            if session.outputs.isEmpty, session.canAddOutput(output) { session.addOutput(output) }
-            session.commitConfiguration()
-            if !session.isRunning { session.startRunning() }
-            let active = session.isRunning && !session.outputs.isEmpty ? (session.inputs.first as? AVCaptureDeviceInput)?.device:nil
-            DispatchQueue.main.async { done(active) }
-        }
-    }
-    func stop() {
-        queue.async { [self] in
-            session.stopRunning()
-            if controlPresentation != nil { session.setControlsDelegate(nil,queue:nil) }
-            controlPresentation = nil
-            result = nil
-        }
-    }
-    func capture(angle:CGFloat,flash:Bool,scan:Bool,done:@escaping (DraftFile?,String)->Void) {
-        queue.async { [self] in
-            guard session.isRunning,let connection = output.connection(with:.video),connection.isActive else {
-                DispatchQueue.main.async { done(nil,"Camera unavailable") }; return
-            }
-            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
-            let settings = AVCapturePhotoSettings(format:[AVVideoCodecKey:AVVideoCodecType.jpeg])
-            if flash,output.supportedFlashModes.contains(.on) { settings.flashMode = .on }
-            scanning = scan
-            result = done
-            output.capturePhoto(with:settings,delegate:self)
-        }
-    }
-    func photoOutput(_ output:AVCapturePhotoOutput,didFinishProcessingPhoto photo:AVCapturePhoto,error:Error?) {
-        queue.async { [self] in
-            guard let done = result else { return }
-            result = nil
-            guard error == nil,let data = photo.fileDataRepresentation() else {
-                DispatchQueue.main.async { done(nil,"Could not open file") }; return
-            }
-            if scanning {
-                let request = VNRecognizeTextRequest()
-                request.automaticallyDetectsLanguage = true
-                do { try VNImageRequestHandler(data:data).perform([request]) }
-                catch { DispatchQueue.main.async { done(nil,"Could not open file") }; return }
-                let text = request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator:"\n") ?? ""
-                DispatchQueue.main.async {
-                    if text.isEmpty { done(nil,L10n.string("vault.media_panel.no_text_found", table: .vault)) }
-                    else { done(DraftFile(name:"Scan.txt",mime:"text/plain",bytes:Data(text.utf8)),"") }
-                }
-            } else {
-                DispatchQueue.main.async {
-                    if data.count <= fileLimit { done(DraftFile(name:"Photo.jpg",mime:"image/jpeg",bytes:data),"") }
-                    else { done(nil,"Maximum file size is 8 MB") }
-                }
-            }
-        }
-    }
-    func photoOutput(_ output:AVCapturePhotoOutput,didFinishCaptureFor resolvedSettings:AVCaptureResolvedPhotoSettings,error:Error?) {
-        if error != nil {
-            queue.async { [self] in
-                guard let done = result else { return }
-                result = nil
-                DispatchQueue.main.async { done(nil,"Could not open file") }
+            let name = url?.lastPathComponent
+            DispatchQueue.main.async { [weak self,bytes,tooLarge] in
+                guard let self, !stopped else { return }
+                progress = nil
+                guard !tooLarge else { done([],"Maximum file size is 8 MB"); return }
+                guard let bytes, !bytes.isEmpty else { done([],"Could not open file"); return }
+                files.append(DraftFile(name:name ?? "Photo."+(type.preferredFilenameExtension ?? "jpg"),
+                                       mime:type.preferredMIMEType ?? "application/octet-stream",bytes:bytes))
+                read(items.dropFirst(),done:done)
             }
         }
     }

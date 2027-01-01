@@ -1,0 +1,192 @@
+// Two rooms after dark: three candles against panelling, and a wet window.
+// Distances are in viewport heights and +Y points down. Everything is placed on
+// a plane with its own parallax and drawn at the blur that plane has.
+
+static float nightUnevenness(float2 q) {
+    return .60*grainField(q).z+.28*grainField(q*2.13+7.).z+.12*grainField(q*4.37+3.).z;
+}
+
+// The same slow tremor the light on her follows.
+static float candleTremor(float t,float seed) {
+    return 1.+.035*sin(5.3*t+seed)+.028*sin(8.9*t+2.1*seed)+.030*grainField(float2(1.7*t+seed,seed)).z;
+}
+
+// Candlelight after dark • Panelling that only exists where a flame finds it.
+static float3 candleNight(float2 uv,constant Frame &f) {
+    RoomView r=roomView(uv,f);
+    float t=f.eyeTime.w, wide=mix(1.,r.span/.46,.55);
+    constexpr float3 places[]={float3(-.213,.482,.0056),float3(-.186,.451,.0060),float3(-.159,.487,.0054)};
+    float2 wall=roomPlane(r,.040), table=roomPlane(r,.078);
+    float soft=.0026+r.aa;
+    float2 hearth=float2(-.188*wide,.462);
+
+    // Warm spill with a short, a middle and a long reach. No edge anywhere.
+    float2 off=(wall-hearth)*float2(1.,.92);
+    float near=dot(off,off), breath=candleTremor(t,1.3);
+    float3 spill=float3(.150,.060,.0175)*exp2(-210.*near)+float3(.036,.0145,.0050)*exp2(-44.*near)
+                +float3(.0075,.0036,.0019)*exp2(-9.*near);
+    spill*=breath;
+    float3 dusk=mix(float3(.0068,.0066,.0070),float3(.0100,.0107,.0128),smoothstep(-.14,.23,wall.x/wide));
+    float3 light=dusk+spill;
+
+    // Tall raised panels: a bevel that faces the flames, one that does not.
+    constexpr float bay=.118;
+    float index=wall.x/bay+.18;
+    float2 at=float2((fract(index)-.5)*bay,wall.y);
+    float grain=nightUnevenness(float2(wall.x*62.,wall.y*3.2));
+    float2 upper=abs(at-float2(0.,.232))-float2(bay*.5-.0135,.268), lower=abs(at-float2(0.,.690))-float2(bay*.5-.0135,.112);
+    float field=min(max(upper.x,upper.y),max(lower.x,lower.y));
+    float blur=.0030+r.aa;
+    float bevel=band(field,-.0120,-.0015,blur), groove=band(field,-.0012,.0034,blur);
+    float toward=sign(hearth.x-wall.x)*sign(at.x)*step(max(upper.y,lower.y<0.?lower.y:-1.),max(upper.x,lower.x));
+    float tone=.80+.085*grain;
+    tone*=1.+.34*bevel*toward;
+    tone*=1.-.46*groove;
+    float rail=band(wall.y,.514,.562,blur*1.2);
+    tone*=1.+.30*band(wall.y,.514,.5185,blur)-.40*band(wall.y,.5600,.5660,blur);
+    tone=mix(tone,.92+.06*grain,.5*rail);
+    float3 color=light*tone*float3(1.05,1.,.97);
+
+    // A dark sideboard under them, catching the flames along its front edge.
+    float top=table.y-.603;
+    float3 wood=dusk*.50+spill*.15*(1.+.5*nightUnevenness(float2(table.x*7.,table.y*120.)));
+    float2 sheen=float2(table.x-hearth.x,(table.y-.618)*2.2);
+    wood+=float3(.150,.056,.016)*exp2(-210.*dot(sheen,sheen))*breath;
+    color=mix(color,wood,smoothstep(-soft,soft,top));
+    color+=float3(.120,.046,.013)*band(top,-.0008,.0020,soft)*exp2(-120.*(table.x-hearth.x)*(table.x-hearth.x))*breath;
+
+    for (int i=0;i<3;i++) {
+        float3 c=places[i];
+        float seed=1.7+3.1*float(i), power=candleTremor(t,seed);
+        float2 q=table-float2(c.x+(wide-1.)*-.188,c.y);
+        float foot=.603-c.y, stick=foot-.050-.012*float(i==1);
+        // Holder: a drip pan, a turned stem and a weighted foot, in old brass.
+        float turned=.0026+.0017*exp2(-9000.*(q.y-stick-.018)*(q.y-stick-.018))+.0013*exp2(-9000.*(q.y-stick-.030)*(q.y-stick-.030));
+        float stem=band(q.x,-turned,turned,soft)*band(q.y,stick,foot,soft);
+        float pan=band(q.x,-c.z*1.75,c.z*1.75,soft)*band(q.y,stick-.0012,stick+.0042,soft);
+        float base=band(q.x,-.0105,.0105,soft)*band(q.y,foot-.0058,foot+.0012,soft);
+        float shine=exp2(-34000.*(q.x+.0010)*(q.x+.0010));
+        float3 brass=float3(.0180,.0110,.0062)+float3(.300,.150,.055)*shine*exp2(-13.*max(0.,q.y-.02))*power;
+        color=mix(color,brass,saturate(max(stem,max(pan,base))));
+        // Wax: opaque at the foot, lit from inside just under the flame.
+        float rim=.0007*sin(q.x*900.+seed);
+        float wax=band(q.x,-c.z,c.z,soft*.86)*band(q.y,rim,stick,soft*.86);
+        float across=saturate(1.-(q.x*q.x)/(c.z*c.z));
+        float3 ivory=float3(.150,.100,.058)*(.55+.45*across);
+        ivory+=power*(float3(1.00,.570,.220)*exp2(-70.*max(0.,q.y))+float3(.270,.140,.052)*exp2(-20.*max(0.,q.y)))*(.50+.50*across);
+        color=mix(color,ivory,wax);
+        // Wick, then a flame that leans and narrows to a point.
+        float up=-q.y;
+        color=mix(color,float3(.020,.009,.005),.80*band(q.x,-.0006,.0006,.0009)*band(up,-.0006,.0046,.0010));
+        float high=.0245*(.97+.05*sin(6.1*t+seed)+.03*sin(10.7*t+2.*seed)), h=(up-.0016)/high;
+        float lean=(.0011*sin(1.9*t+seed)+.0006*sin(4.7*t+seed))*saturate(h)*saturate(h);
+        float body=saturate(h), girth=.0098*sqrt(body)*pow(1.-body,.72)+.0004;
+        float side=abs(q.x-lean)/(girth+.0011);
+        float inside=smoothstep(-.06,.06,h)*(1.-smoothstep(.90,1.10,h));
+        float shell=(1.-smoothstep(.40,1.35,side))*inside, heart=(1.-smoothstep(.22,.98,side))*band(h,.08,.84,.15);
+        float3 fire=mix(float3(1.50,.80,.270),float3(1.40,.56,.120),body)*shell+float3(3.6,2.75,1.50)*heart;
+        fire+=float3(.020,.050,.160)*(1.-smoothstep(.3,1.1,side))*band(h,-.03,.11,.05);
+        color+=fire*power;
+        float2 glow=q-float2(0.,-.013);
+        float d=dot(glow,glow);
+        color+=power*(float3(.210,.082,.021)*exp2(-3400.*d)+float3(.034,.0125,.0034)*exp2(-620.*d));
+    }
+    // Both ends of the frame stay dark for the controls.
+    return color*(.42+.58*smoothstep(-.02,.22,r.p.y))*(1.-.62*smoothstep(.66,.98,r.p.y));
+}
+
+// What stands outside the glass: a sleeping city, far past focus.
+static float3 rainCity(float2 p,float t,float night) {
+    float2 q=p+float2(0.,.010*nightUnevenness(p*float2(5.,3.)));
+    float fall=smoothstep(.02,.64,q.y), mist=nightUnevenness(float2(q.x*3.1+.006*t,q.y*3.7));
+    float3 color=mix(float3(.0100,.0185,.0335),float3(.0245,.0460,.0710),smoothstep(.02,.40,q.y));
+    color=mix(color,float3(.0125,.0205,.0320),smoothstep(.46,.66,q.y));
+    color*=1.+.34*mist;
+    // Roofs are only a darker, uneven weight in the mist.
+    float roofs=.405+.060*nightUnevenness(float2(q.x*6.5+3.,1.))+.030*nightUnevenness(float2(q.x*17.,6.));
+    color*=1.-.36*smoothstep(roofs-.045,roofs+.045,q.y);
+    color+=float3(.0060,.0105,.0150)*exp2(-70.*(q.y-.47)*(q.y-.47));
+    constexpr float4 lamps[]={float4(.188,.372,.0150,0.),float4(.171,.404,.0120,0.),float4(-.214,.357,.0135,1.),
+        float4(-.188,.395,.0105,0.),float4(-.213,.447,.0118,2.),float4(-.222,.527,.0150,2.),float4(.196,.536,.0128,3.),
+        float4(.168,.470,.0090,2.),float4(-.098,.560,.0080,2.),float4(.112,.430,.0110,0.),float4(.215,.458,.0085,2.),
+        float4(-.104,.418,.0100,1.),float4(.330,.395,.0150,0.),float4(-.345,.480,.0140,2.),float4(.425,.500,.0130,3.),float4(-.440,.400,.0150,0.)};
+    constexpr float3 hues[]={float3(.150,.330,.420),float3(.270,.310,.480),float3(.480,.235,.100),float3(.900,.560,.300)};
+    float2 wobble=.10*float2(grainField(q*70.).z,grainField(q*70.+31.).z);
+    for (int i=0;i<16;i++) {
+        float4 l=lamps[i];
+        float2 d=(q-l.xy)/l.z;
+        float far=length(d*float2(1.,.94)+wobble);
+        // Not a stamp: the disc melts into its own halo.
+        float disc=1.-smoothstep(.52,1.32,far);
+        float level=.88+.12*sin(.37*t+7.*l.x*float(i+3));
+        color+=hues[int(l.w)]*level*(.52*disc+.30*exp2(-.62*far*far)+.045*exp2(-.085*far*far));
+    }
+    return color*mix(1.75,1.,night)*(1.-.10*fall);
+}
+
+// Soft rain • A tall dark window, and water finding its way down the pane.
+static float3 rainWindow(float2 uv,constant Frame &f,float night) {
+    RoomView r=roomView(uv,f);
+    float t=f.eyeTime.w, aa=r.aa, wide=mix(1.,r.span/.46,.55);
+    float2 city=roomPlane(r,.014), pane=roomPlane(r,.052), frame=roomPlane(r,.060);
+    float2 bend=0.;
+    float glint=0., wet=0.;
+    // Beads resting on the glass. Each is a lens showing the city upside down.
+    for (int k=0;k<2;k++) {
+        float cell=k==0?.0285:.0132, size=k==0?.0027:.0013;
+        float2 g=pane/cell, id=floor(g);
+        float a=hash21(id+17.*float(k)), b=hash21(id+41.), c=hash21(id*1.3+5.);
+        if (a<(k==0?.84:.83)) continue;
+        float2 d=(fract(g)-.5-.52*(float2(b,c)-.5))*cell;
+        float radius=size*(.55+.75*c);
+        d.y*=.86+.16*sign(d.y);
+        float s=length(d)/radius, body=1.-smoothstep(.72-.3*float(k),1.+aa/radius,s);
+        float2 n=d/radius;
+        bend-=n*body*(k==0?.060:.030);
+        glint+=body*(k==0?.50:.36)*(.95*smoothstep(.10,.95,-.42*n.x-.80*n.y)*smoothstep(.20,.80,s)-.10*smoothstep(.2,.9,n.y));
+    }
+    // A few beads grow heavy and run, slowly, straight down. The path behind
+    // them thins out and breaks into smaller beads.
+    for (int k=0;k<2;k++) {
+        float cell=k==0?.083:.057, column=floor(pane.x/cell+.37*float(k));
+        float a=hash21(float2(column,61.+9.*float(k))), b=hash21(float2(column,83.)), c=hash21(float2(column,97.+float(k)));
+        if (a<.30) continue;
+        float course=.0046*sin(pane.y*(17.+9.*b)+6.3*a)+.0021*sin(pane.y*(47.+11.*c)+3.*b)+.0016*grainField(float2(pane.y*38.,column)).z;
+        float x=(column+.5-.37*float(k)+.34*(b-.5))*cell+course;
+        float cycle=t*(.016+.015*c)+a*3.1, run=fract(cycle)*1.10-.10, behind=run-pane.y;
+        float dx=pane.x-x;
+        float beads=smoothstep(-.35,.45,grainField(float2(pane.y*96.,column+3.*floor(cycle))).z);
+        float trail=smoothstep(-.002,.012,behind)*(1.-smoothstep(.16,.50,behind))*mix(1.,.30+.70*beads,smoothstep(.02,.14,behind));
+        float girth=.00120+.00055*beads;
+        float line=band(dx,-girth,girth,.0008+aa*.5)*trail;
+        bend.x-=dx/girth*line*.016;
+        wet+=line*(.60+.55*smoothstep(-girth,girth,-dx));
+        float2 d=float2(dx,(pane.y-run)*.72);
+        float radius=.0026+.0009*b, s=length(d)/radius, drop=1.-smoothstep(.70,1.+aa/radius,s);
+        bend-=d/radius*drop*.060;
+        glint+=drop*(.62*smoothstep(.05,.9,-d.x/radius*.4-d.y/radius*.8)*smoothstep(.15,.8,s)-.35*smoothstep(.2,.9,d.y/radius));
+    }
+    float3 color=rainCity(city+bend,t,night);
+    float3 sky=mix(float3(.130,.185,.235),float3(.074,.114,.155),night);
+    color=max(color*.2,color+sky*(.72*glint+.62*wet));
+    // Condensation gathers low on the pane and keeps the glass from being air.
+    float breath=.5+.5*nightUnevenness(pane*float2(7.,5.));
+    color=mix(color,sky*.36,.22*breath*smoothstep(.30,.64,pane.y));
+
+    // Joinery. The near stile is thick, the glazing bars slight.
+    float soft=.0030+aa;
+    float stile=band(frame.x,-.1735*wide,-.1475*wide,soft);
+    float bars=band(frame.x,-.0045,.0045,soft)+band(frame.x,.1270*wide,.1370*wide,soft);
+    float lights=band(frame.y,.2105,.2225,soft);
+    float head=1.-smoothstep(.044-soft,.044+soft,frame.y), sill=smoothstep(.628-soft,.628+soft,frame.y);
+    float wood=saturate(max(max(stile,saturate(bars)),max(lights,max(head,sill))));
+    float3 dark=mix(float3(.0072,.0098,.0138),float3(.0034,.0046,.0068),night);
+    float edges=band(frame.x,-.1475*wide,-.1452*wide,soft*.7)+band(frame.x,.1250*wide,.1270*wide,soft*.7)+band(frame.x,-.0066,-.0045,soft*.7);
+    edges+=band(frame.y,.2080,.2105,soft*.7);
+    color=mix(color,dark,wood);
+    color+=sky*.070*saturate(edges)*(1.-sill)*(1.-head);
+    // The ledge holds a little of the sky, then the room is simply dark.
+    color+=sky*.115*band(frame.y,.6300,.6350,soft)*(.5+.5*exp2(-30.*(frame.x-.10)*(frame.x-.10)));
+    color+=sky*.030*exp2(-30.*max(0.,frame.y-.636))*sill;
+    return color*(.62+.38*smoothstep(-.02,.17,r.p.y))*(1.-.45*smoothstep(.70,1.,r.p.y));
+}

@@ -76,16 +76,16 @@ enum AppleModel {
     static func study(instruction: String, history: [String], prompt: String) async throws -> Card {
         try Task.checkCancellation()
         guard #available(iOS 26, *), available else { throw Failure(key: status) }
-        let result = try await Engine.shared.run(instruction, history, prompt, [], "study", .deterministic, { _ in })
+        let result = try await Engine.shared.run(instruction, history, prompt, [], "study", { _ in })
         guard let card = result.card else { throw Failure.incomplete }
         return card
     }
 
     static func generate(instruction: String, history: [String], prompt: String, images: [Data],
-                         mode: String, sampling: SamplingProfile? = nil, update: @escaping Update) async throws -> String {
+                         mode: String, update: @escaping Update) async throws -> String {
         try Task.checkCancellation()
         guard #available(iOS 26, *), available else { throw Failure(key: status) }
-        return try await Engine.shared.run(instruction, history, prompt, images, mode, sampling, update).text
+        return try await Engine.shared.run(instruction, history, prompt, images, mode, update).text
     }
 }
 
@@ -133,7 +133,7 @@ private extension AppleModel {
         private var running = false
 
         func run(_ instruction: String, _ history: [String], _ prompt: String, _ images: [Data],
-                 _ mode: String, _ sampling: SamplingProfile?, _ update: @escaping Update) async throws -> (text: String, card: Card?) {
+                 _ mode: String, _ update: @escaping Update) async throws -> (text: String, card: Card?) {
             var waitedMs = 0
             while running && waitedMs < 650 {
                 try Task.checkCancellation()
@@ -145,35 +145,33 @@ private extension AppleModel {
             defer { running = false }
             do {
                 let model = SystemLanguageModel.default
-                let trimmedRule = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-                let rules = trimmedRule.isEmpty ? "Reply naturally in the user's language." : trimmedRule
+                let agent = AgentRuntime.session(for: mode)
+                let rules = [instruction.trimmingCharacters(in: .whitespacesAndNewlines), agent?.setting ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
                 var tools: [any Tool] = mode == "chat" ? [Arithmetic()] : []
+                if let agent { tools += agent.few.map { AppleAgentTool(tool: $0, session: agent) } }
                 #if !targetEnvironment(simulator)
                 if #available(iOS 27, *), !images.isEmpty {
                     tools.append(OCRTool())
                     tools.append(BarcodeReaderTool())
                 }
                 #endif
-                let input = try await prepare(model, rules, tools, history, prompt, images)
+                let prepared = try await prepare(model, rules, tools, history, prompt, images)
                 try Task.checkCancellation()
-                let session = LanguageModelSession(model: model, tools: tools, instructions: rules)
+                let session: LanguageModelSession
+                if let transcript = prepared.transcript {
+                    session = LanguageModelSession(model: model, tools: tools, transcript: transcript)
+                } else if rules.isEmpty {
+                    session = LanguageModelSession(model: model, tools: tools)
+                } else {
+                    session = LanguageModelSession(model: model, tools: tools, instructions: rules)
+                }
+                let input = prepared.prompt
                 let short = mode == "title" || mode == "completion"
-                let effectiveSampling = sampling ?? SamplingProfile.resolve(
-                    tier: .appleFoundation,
-                    mode: mode,
-                    effort: mode == "voice" ? "fast" : "auto",
-                    voice: mode == "voice"
-                )
                 let options: GenerationOptions
-                if short || effectiveSampling.greedy {
+                if short || mode == "study" || mode == "summary" {
                     options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: mode == "title" ? 36 : mode == "completion" ? 24 : 512)
                 } else {
-                    let maxTokens = mode == "voice" ? 220 : 768
-                    options = GenerationOptions(
-                        samplingMode: .random(probabilityThreshold: Double(effectiveSampling.topP)),
-                        temperature: Double(effectiveSampling.temperature),
-                        maximumResponseTokens: maxTokens
-                    )
+                    options = GenerationOptions(maximumResponseTokens: mode == "voice" ? 256 : 768)
                 }
                 var card: Card?
                 var text = ""
@@ -197,6 +195,7 @@ private extension AppleModel {
                         }
                     }
                 }
+                await agent?.finish()
                 try Task.checkCancellation()
                 guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.incomplete }
                 if mode == "summary" || mode == "study" { await update(text) }
@@ -229,8 +228,45 @@ private extension AppleModel {
             return available ? .incomplete : Failure(key: status)
         }
 
+        private func buildTranscriptEntries(_ rules: String, _ tools: [any Tool], _ turns: [String]) -> [Transcript.Entry] {
+            var entries: [Transcript.Entry] = []
+            if !rules.isEmpty || !tools.isEmpty {
+                entries.append(.instructions(Transcript.Instructions(
+                    segments: rules.isEmpty ? [] : [.text(Transcript.TextSegment(content: rules))],
+                    toolDefinitions: tools.map { Transcript.ToolDefinition(tool: $0) }
+                )))
+            }
+            // Parse & merge consecutive same-role turns so FoundationModels sees clean alternating roles,
+            // never flattened "User:/Assistant:" transcript text that triggers roleplay or option lists.
+            var merged: [(isAssistant: Bool, text: String)] = []
+            for raw in turns {
+                let isAssistant = raw.hasPrefix("Assistant: ")
+                let stripped = isAssistant ? String(raw.dropFirst(11)) : (raw.hasPrefix("User: ") ? String(raw.dropFirst(6)) : raw)
+                let clean = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !clean.isEmpty else { continue }
+                if let last = merged.last, last.isAssistant == isAssistant {
+                    merged[merged.count - 1].text += "\n" + clean
+                } else {
+                    merged.append((isAssistant, clean))
+                }
+            }
+            // Drop any leading orphan assistant entry so the transcript opens with a user turn.
+            while merged.first?.isAssistant == true { merged.removeFirst() }
+            // Drop any trailing orphan user entry because the current turn is passed to respond/streamResponse.
+            while merged.last?.isAssistant == false { merged.removeLast() }
+            for turn in merged {
+                let segment = Transcript.Segment.text(Transcript.TextSegment(content: turn.text))
+                if turn.isAssistant {
+                    entries.append(.response(Transcript.Response(assetIDs: [], segments: [segment])))
+                } else {
+                    entries.append(.prompt(Transcript.Prompt(segments: [segment])))
+                }
+            }
+            return entries
+        }
+
         private func prepare(_ model: SystemLanguageModel, _ rules: String, _ tools: [any Tool],
-                             _ history: [String], _ prompt: String, _ images: [Data]) async throws -> Prompt {
+                             _ history: [String], _ prompt: String, _ images: [Data]) async throws -> (prompt: Prompt, transcript: Transcript?) {
             guard images.count <= 6, prompt.utf8.count + rules.utf8.count <= model.contextSize * 8 else { throw Failure.tooLong }
             let attachments = try images.map { data -> Prompt in
                 try Task.checkCancellation()
@@ -244,28 +280,21 @@ private extension AppleModel {
                 }
                 return Prompt(Attachment(image))
             }
-            func compose(_ turns: [String]) -> Prompt {
-                Prompt {
-                    if !turns.isEmpty { "Prior dialogue:\n" + turns.joined(separator: "\n") + "\nCurrent request:\n" }
-                    prompt
-                    attachments
-                }
+            let currentPrompt = Prompt {
+                prompt
+                attachments
             }
             // Reserve output and framing space. Never silently truncate the current request.
             let budget = model.contextSize - 768 - 440
             if #available(iOS 26.4, *) {
-                let instructions = try await model.tokenCount(for: Instructions(rules))
-                let definitions = tools.isEmpty ? 0 : try await model.tokenCount(for: tools)
+                let currentCost = try await model.tokenCount(for: currentPrompt)
                 var recentTurns = recent(history, bytes: budget * 5)
                 while true {
                     try Task.checkCancellation()
-                    let candidate = compose(recentTurns)
-                    let cost = try await model.tokenCount(for:candidate) + instructions + definitions
+                    let entries = buildTranscriptEntries(rules, tools, recentTurns)
+                    let cost = try await model.tokenCount(for: entries) + currentCost
                     if cost <= budget {
-                        #if DEBUG
-                        await DotContextInspector.measured(rules,tokens:cost)
-                        #endif
-                        return candidate
+                        return (currentPrompt, recentTurns.isEmpty ? nil : Transcript(entries: entries))
                     }
                     guard !recentTurns.isEmpty else { throw Failure.tooLong }
                     recentTurns.removeFirst((recentTurns.count + 1) / 2)
@@ -274,7 +303,9 @@ private extension AppleModel {
             // iOS 26.0–26.3 does not expose the tokenizer.
             let remaining = budget * 2 - rules.utf8.count - prompt.utf8.count
             guard remaining >= 0 else { throw Failure.tooLong }
-            return compose(recent(history, bytes: remaining))
+            let trimmedTurns = recent(history, bytes: remaining)
+            let transcript = trimmedTurns.isEmpty ? nil : Transcript(entries: buildTranscriptEntries(rules, tools, trimmedTurns))
+            return (currentPrompt, transcript)
         }
     }
 }

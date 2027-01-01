@@ -1,12 +1,11 @@
 import UIKit
-import CoreImage
 import AVFAudio
 
-final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecognizerDelegate {
-    private enum Page: Int, CaseIterable {
-        case chat, bot, tools
-        var title: String { ["Chat", "Dot", "Tools"][rawValue] }
-        var symbol: String { ["house", "bot", "circle.grid.2x2"][rawValue] }
+final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecognizerDelegate, ComputerListener {
+    enum Page: Int, CaseIterable {
+        case chat, bot, projects, tools
+        var title: String { ["Chat", "Dot", "Projects", "Tools"][rawValue] }
+        var symbol: String { ["chat", "bot", "stack", "circle.grid.2x2"][rawValue] }
     }
     var onNativeTab:((Int)->Void)? {
         didSet { if isViewLoaded { tide.neutral = neutralCanvas; refreshDock() } }
@@ -14,14 +13,34 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     var onNativeMenu:(()->Bool)?
     weak var sidebar:PadSidebar?
     private var detail:UIViewController?
+    private var meshPage:MeshPage?
+    /// The open page was chosen in the column beside it. It took the place of the
+    /// page before it instead of standing on top.
+    private var beside = false
+    private var fromColumn = false
+    private func settleBeside() {
+        let alone = beside && expanded
+        (detail as? NativeWorkspace)?.standsAlone = alone
+        (detail as? CollectionBrowser)?.standsAlone = alone
+    }
     private var usesDetail:Bool { pad != nil || onNativeTab != nil }
+    // The sidebar search button follows the centre of the Home leading action.
+    var duoHeaderCenterY:CGFloat? {
+        guard onNativeTab != nil else { return nil }
+        return view.safeAreaInsets.top + workspaceSpacing.top + TideTheme.hit / 2
+    }
     private var edgeTop:NSLayoutConstraint!
     private var edgeLead:NSLayoutConstraint!
     private var edgeTrail:NSLayoutConstraint!
     private var standardActions:[NSLayoutConstraint] = []
     private var sideActions:[NSLayoutConstraint] = []
+    private var companionBeside:[NSLayoutConstraint] = []
+    private var companionBelow:[NSLayoutConstraint] = []
     private var sidePosition:DuoActionRail?
     private var sidePage:Page?
+    private lazy var railProjectBack = GlyphButton("chevron.backward","Back") { [weak self] in
+        self?.stepBack()
+    }
     private lazy var collapseDraft = GlyphButton("chevron.down","Back") { [weak self] in
         self?.closeEditor()
     }
@@ -29,110 +48,82 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     private var gridTrail:NSLayoutConstraint!
     private func startTemporaryChat() {
         speech.stop()
-        TemporaryChat.show(in:self)
+        TemporaryChat.show(in:self,from:tabActionButton)
     }
 
-    private var compactLibrary:CollectionBrowser? {
-        guard let browser = detail as? CollectionBrowser, browser.sharesSearch else { return nil }
-        return browser
-    }
-    // UIKit associates one edge with a given container. Reuse it across
-    // browser visits instead of competing for the same footer interaction.
-    private func trackFooter(over current:UIScrollView) {
-        guard #available(iOS 26,*) else { return }
-        for case let edge as UIScrollEdgeElementContainerInteraction in footer.interactions where edge.edge == .bottom {
-            edge.scrollView = current
-        }
-    }
-    private var toolContent:[UIView] { [scroll,toolsTitle,lead,tabActionButton] }
-    private var toolsQuery:String?
-    private func showLibrary(_ browser:CollectionBrowser) {
-        tabMotion.cancel()
-        let enter = tabMotion.begin(in:view, above:toolSearch, from:0, to:1)
-        toolSearch.resignFirstResponder()
-        toolsQuery = toolSearch.text
-        detail = browser
-        browser.useSearch(toolSearch, in:footer)
-        addChild(browser)
-        view.insertSubview(browser.view, belowSubview:footer)
-        browser.view.translatesAutoresizingMaskIntoConstraints = false
-        browser.view.pinEdges(to:view)
-        browser.didMove(toParent:self)
-        // The outgoing snapshot already contains the visible grid. Park its
-        // live pixels before lending the scroll edge to the incoming table.
-        toolContent.forEach { $0.alpha = 0 }
-        browser.view.backgroundColor = .clear
-        trackFooter(over:browser.table)
-        for sibling in view.subviews where sibling !== browser.view && sibling !== footer {
-            sibling.accessibilityElementsHidden = true
-        }
-        view.layoutIfNeeded()
-        enter?([browser.view])
-        UIAccessibility.post(notification:.screenChanged, argument:browser.heading)
-    }
-
+    /// The levels above the open tab: a project, a task, or a tool in the
+    /// same column.
+    let pages = TidePageStack()
+    var levels:Int { (projectRoom == nil ? 0 : 1) + (errandRoom == nil ? 0 : 1) + (detail == nil || beside ? 0 : 1) }
     // Keep the root editor mounted during detail navigation and resizes.
     // Containment lets UIKit forward safe areas, rotation and keyboard changes.
     private func display(_ child:UIViewController,for destination:WorkspaceDestination? = nil) {
-        if !usesDetail, page == .tools, let browser = child as? CollectionBrowser {
-            showLibrary(browser)
-            return
-        }
-        guard usesDetail else { present(child,animated:true); return }
+        guard usesDetail else { present(child.asPage(),animated:true); return }
         cancelLibrary()
-        tabMotion.cancel()
-        // Composite the entire detail column in one transaction. Fading only
-        // the new child would expose the parked root between two details.
-        TideMotion.crossfade([view])
-        closeDetail(restore:false)
+        // One tool takes the place of another. The first one enters.
+        let replaces = fromColumn && expanded
+        fromColumn = false
+        if replaces || detail != nil { TideMotion.crossfade([view]) } else { pages.push(view) }
+        closeDetail(restore:false,keepsLevel:!replaces)
+        beside = replaces
         detail = child
         addChild(child)
         view.install(child.view)
         child.view.pinEdges(to:view)
         child.didMove(toParent:self)
+        if child.view.gestureRecognizers?.contains(where:{ $0 is PageReturnPan }) != true {
+            child.view.addGestureRecognizer(PageReturnPan(child,ready:{ [weak self,weak child] in self?.detail === child && self?.beside == false },drive:{ [weak self] pan in
+                guard let self else { return }
+                pages.drive(pan,in:view) { [weak self] in self?.closeDetail() }
+            }))
+        }
         for sibling in view.subviews where sibling !== child.view { sibling.accessibilityElementsHidden = true }
         if let room = child as? NativeWorkspace {
             room.sidebarVisible = expanded
-            room.onClose = { [weak self] in self?.closeDetail() }
+            room.onClose = { [weak self] in self?.popDetail() }
             room.onDestination = { [weak self] in self?.open($0) }
         }
+        settleBeside()
         if let destination { (pad?.sidebar ?? sidebar)?.highlight(destination) }
         else { (pad?.sidebar ?? sidebar)?.highlight(Page.tools.title) }
-        updateTabAction(animated:false)
+        updateTabAction()
         UIAccessibility.post(notification:.screenChanged,argument:nil)
     }
-    func closeDetail(restore:Bool = true) {
+    /// Back out of the column, the way its page came in.
+    func popDetail(_ completion:(()->Void)? = nil) {
+        guard detail != nil, !pages.busy else { return }
+        view.endEditing(true)
+        if beside {
+            TideMotion.crossfade([view])
+            closeDetail()
+            completion?()
+            return
+        }
+        pages.pop(view) { [weak self] in
+            self?.closeDetail()
+            completion?()
+        }
+    }
+    func closeDetail(restore:Bool = true,keepsLevel:Bool = false) {
         if restore { cancelLibrary() }
         guard let child = detail else { return }
-        let browser = compactLibrary
-        let exit = restore && browser != nil ? tabMotion.begin(in:view,above:toolSearch,from:1,to:0) : nil
-        if let browser {
-            if restore { TideMotion.crossfade([toolSearch]) }
-            browser.releaseSearch()
-            trackFooter(over:scroll)
-            toolContent.forEach { $0.alpha = 1 }
-            toolSearch.text = toolsQuery
-            toolsQuery = nil
-            toolSearch.attributedPlaceholder = NSAttributedString(string:L10n.string("Search tools", table: .common),attributes:[.foregroundColor:TideTheme.secondary.color])
-        }
         detail = nil
+        let replaced = beside
+        beside = false
         child.view.endEditing(true)
         if let room = child as? NativeWorkspace {
             room.finishSession()
             room.onClose = nil
             room.onDestination = nil
         }
-        child.willMove(toParent:nil)
-        child.view.removeFromSuperview()
-        child.removeFromParent()
+        child.leaveContainer()
+        if !keepsLevel || replaced { pages.trim(to:levels) }
         for sibling in view.subviews { sibling.accessibilityElementsHidden = false }
         if restore {
             (pad?.sidebar ?? sidebar)?.highlight(page.title)
             if expanded { refreshSidebar() }
             if page == .bot && reloadBotOnReturn { bot?.resumeBot(); reloadBotOnReturn = false }
-            if browser != nil { exit?(toolContent) }
-            else { TideMotion.crossfade([scroll,footer]) }
-            updateTabAction(animated:false)
+            updateTabAction()
             UIAccessibility.post(notification:.screenChanged,argument:nil)
         }
     }
@@ -143,18 +134,25 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         guard let next = Page(rawValue:index) else { return }
         cancelLibrary()
         exitTemporary()
-        if next == page { closeDetail(); return }
+        if next == page {
+            if detail != nil { popDetail() } else if inProject { stepOut() }
+            return
+        }
         closeDetail(restore:false)
         select(next)
     }
     private var expanded = false
+    /// A column can stand beside this page, open or not. Hiding it gives the
+    /// page its width and changes nothing else.
+    private var wide:Bool { expanded || opensColumn }
     private let modes = GlassModeControl(identifierPrefix:"workspace.mode")
-    private var pad:PadWorkspace? { splitViewController as? PadWorkspace }
+    private var pad:PadWorkspace? { parent as? PadWorkspace }
 
     func layoutColumns(expanded:Bool) {
         guard self.expanded != expanded else { return }
         self.expanded = expanded
         (detail as? NativeWorkspace)?.sidebarVisible = expanded
+        settleBeside()
         bot?.sidebarVisible = expanded
         conversation?.sidebarVisible = expanded
         guard isViewLoaded else { return }
@@ -166,28 +164,114 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true,animated:false)
     }
+    private var sidebarRefresh:Task<Void,Never>?
+    /// A conversation was named, moved or deleted. Several at once are one change for the list.
+    @objc nonisolated private func conversationsChanged() {
+        Task { @MainActor [weak self] in
+            guard let self, expanded else { return }
+            sidebarRefresh?.cancel()
+            sidebarRefresh = Task { [weak self] in
+                try? await Task.sleep(for:.milliseconds(120))
+                guard !Task.isCancelled else { return }
+                self?.refreshSidebar()
+            }
+        }
+    }
     private func refreshSidebar() {
         guard let sidebar = pad?.sidebar ?? sidebar else { return }
-        workspace.sidebarThreads { [weak sidebar] links,_ in sidebar?.threads = links }
+        workspace.sidebarThreads { [weak self,weak sidebar] links,_ in
+            sidebar?.threads = links
+            sidebar?.owner = self?.workspace.accountName
+        }
+    }
+    func popup(_ content:UIViewController) -> PopupController {
+        view.endEditing(true)
+        speech.stop()
+        return PopupController(content)
+    }
+    private func showSearch() {
+        guard presentedViewController == nil else { return }
+        view.endEditing(true)
+        speech.stop()
+        // A narrow screen gives the search a page, a wide one a card.
+        let narrow = view.window?.traitCollection.horizontalSizeClass != .regular
+        let palette = SearchPalette(docked:narrow)
+        let page = narrow ? palette.asPage() : popup(palette)
+        palette.close = { [weak page] in page?.dismiss(animated:true) }
+        palette.pick = { [weak self,weak page] choice in
+            page?.dismiss(animated:true) { [weak self] in
+                guard let self else { return }
+                switch choice {
+                case .place(let action): receive(action)
+                case .thread(let id): receive(.show(.thread(id)))
+                case .project(let id):
+                    activateTab(Page.projects.rawValue)
+                    readyProjects { [weak self] in self?.openProject(id) }
+                case .ask(let words):
+                    receive(.compose)
+                    dock.textView.text = words
+                    refreshDock()
+                    updateGreeting()
+                }
+            }
+        }
+        present(page,animated:true)
+        readyProjects { [weak palette] in palette?.show(ProjectDesk.shared.projects) }
+        workspace.sidebarThreads { [weak palette] links,owner in
+            palette?.show(links)
+            Task { [weak palette] in palette?.show(await SearchFile.all(of:owner)) }
+        }
+    }
+    /// Settings float over whatever is open, which stays exactly as it was.
+    private func showSettings() {
+        let card = popup(workspace)
+        workspace.transitioningDelegate = nil
+        workspace.onClose = { [weak card] in card?.dismiss(animated:true) }
+        workspace.onDestination = nil
+        card.closed = { [weak self] in
+            guard let self else { return }
+            workspace.finishSession()
+            workspace.onClose = nil
+            workspace.leaveContainer()
+            if expanded { refreshSidebar() }
+            if page == .bot && reloadBotOnReturn { bot?.resumeBot(); reloadBotOnReturn = false }
+        }
+        workspace.draftFiles = []
+        workspace.draftEffort = nil
+        workspace.sidebarVisible = true
+        present(card,animated:true)
+        workspace.open(.settings)
     }
     func receive(_ action:PadSidebar.Action) {
         guard presentedViewController == nil else { return }
         switch action {
         case .dot: activateTab(Page.bot.rawValue)
         case .tools: activateTab(Page.tools.rawValue)
+        case .hide: toggleSidebar()
+        case .search: showSearch()
+        case .incognito:
+            closeDetail()
+            if page != .chat { select(.chat,animate:false) }
+            clearConversation()
+            view.layoutIfNeeded()
+            startTemporaryChat()
+        case .health: openHealth()
         case .compose:
             activateTab(Page.chat.rawValue)
             clearConversation()
             compose()
         case .show(let destination):
             exitTemporary()
+            fromColumn = expanded
             open(destination)
         }
     }
     @objc private func openInvitation() {
         if AppDelegate.pendingDot,viewIfLoaded?.window != nil,presentedViewController == nil {
             AppDelegate.pendingDot = false
-            if HybridRuntime.requiresDevice,!CustomProvider.active,page != .bot { select(.bot,animate:false) }
+            let ahead = AppDelegate.pendingAhead
+            AppDelegate.pendingAhead = false
+            if ahead || HybridRuntime.requiresDevice && !CustomProvider.active,page != .bot { select(.bot,animate:false) }
             return
         }
         guard let invitation = AppDelegate.invitation,viewIfLoaded?.window != nil,
@@ -204,10 +288,13 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         }
     }
 
+    /// The leading button brings back a column here, and a drawer elsewhere.
+    var columnAvailable = false { didSet { if oldValue != columnAvailable, isViewLoaded { refreshDock() } } }
+    private var opensColumn:Bool { columnAvailable || pad?.isCollapsed == false }
     private func toggleSidebar() {
         if onNativeMenu?() == true { return }
         if let pad, !pad.isCollapsed {
-            if expanded { pad.hide(.primary) } else { pad.show(.primary) }
+            pad.toggle()
         } else {
             prepareDrawer()
             drawer.finish(true)
@@ -216,12 +303,45 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     private var reloadBotOnReturn = false
     private var bot: NativeWorkspace?
     private var conversation:NativeWorkspace?
-    private var activeRoom:NativeWorkspace? { page == .chat ? conversation : page == .bot ? bot : nil }
-    private var embeddedBottom:[ObjectIdentifier:NSLayoutConstraint] = [:]
+    private var activeRoom:NativeWorkspace? {
+        switch page {
+        case .chat: conversation
+        case .projects: errandRoom ?? projectRoom
+        case .bot: bot
+        case .tools: nil
+        }
+    }
+
+    // MARK: Projects
+
+    let projects = ProjectsPage()
+    var projectID:UUID?
+    var projectRoom:NativeWorkspace?
+    /// One task's own thread, on top of its project.
+    var errandID:UUID?
+    var errandRoom:NativeWorkspace?
+    /// Main conversations left while an answer was still being written.
+    var resting:[UUID:NativeWorkspace] = [:]
+    var inProject:Bool { page == .projects && projectRoom != nil }
+    let projectPill = PressFeedbackButton(type:.custom)
+    lazy var newProject:UIButton = {
+        var look = UIButton.Configuration.filled().typed
+        look.cornerStyle = .capsule
+        look.baseBackgroundColor = TideTheme.ink.color
+        look.image = glyph("plus")
+        look.imagePadding = 8
+        look.title = L10n.string("New project",table:.common)
+        look.baseForegroundColor = TideTheme.paper.color
+        look.titleTextAttributesTransformer = .init { var copy = $0; copy.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.face(ofSize:17,weight:.medium)); return copy }
+        let button = PressFeedbackButton(configuration:look,primaryAction:UIAction { [weak self] _ in self?.showProjectSheet() })
+        button.accessibilityIdentifier = "new-project"
+        return button
+    }()
+    var embeddedBottom:[ObjectIdentifier:NSLayoutConstraint] = [:]
     private let workBadge = DotWorkingBadge()
     var dotWorking:((Bool)->Void)?
 
-    private func mount(_ child:NativeWorkspace) {
+    func mount(_ child:NativeWorkspace) {
         child.sidebarVisible = expanded
         child.editingChanged = { [weak self,weak child] in
             guard let self, activeRoom === child else { return }
@@ -239,14 +359,16 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             child.dock.trailingAnchor.constraint(equalTo:footer.trailingAnchor)
         ])
         child.didMove(toParent:self)
-        for control in [lead,tabActionButton,footer,drawer].compactMap({$0}) { view.bringSubviewToFront(control) }
+        // The blur is shaped by these controls. Start at the composer so it
+        // builds through the tabs to the bottom of the screen.
+        child.table.tideEdges(top:[],bottom:[child.dock,footer])
+        for control in [lead,actionGlass,projectPill,footer].compactMap({$0}) { view.bringSubviewToFront(control) }
     }
 
     func coverChrome(for room:NativeWorkspace,visible:Bool) {
         guard room === activeRoom else { return }
-        if visible { view.bringSubviewToFront(room.view) }
-        else { view.insertSubview(room.view,belowSubview:lead) }
-        [lead,tabActionButton,footer].forEach { $0?.accessibilityElementsHidden = visible }
+        [lead,tabActionButton,projectPill,footer].forEach { $0?.accessibilityElementsHidden = visible }
+        companionButton.accessibilityElementsHidden = visible || !companionVisible
     }
 
     private func clearConversation() {
@@ -284,6 +406,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
                 room.onDraftTransferred = { [weak self] original in
                     guard let self, dock.textView.text == original else { return }
                     files.removeAll()
+                    dock.photoGuide.reset()
                     dock.selectedPlugin = nil
                     dock.textView.text = ""
                     refreshFiles()
@@ -309,6 +432,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             room.compactEntry = true
             if case .draft(let text) = destination {
                 room.dock.selectedPlugin = dock.selectedPlugin
+                room.dock.photoGuide.selection = dock.photoGuide.selection
                 room.draftFiles = files
                 room.draftEffort = dock.effort
                 room.dock.workMode = dock.workMode
@@ -319,7 +443,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             }
             UIAccessibility.post(notification:.screenChanged,argument:tabActionButton)
         }
-        if let shown = presentedViewController, shown === workspace || shown is CollectionBrowser {
+        if let shown = presentedViewController, shown === workspace || shown is CollectionBrowser || shown is PopupController {
             if shown === workspace { workspace.finishSession() }
             shown.dismiss(animated:true,completion:route)
         } else if presentedViewController == nil { route() }
@@ -327,50 +451,15 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     private var searchHeight:NSLayoutConstraint!
     private lazy var promptHeight = dock.heightAnchor.constraint(greaterThanOrEqualToConstant:TideTheme.inputHeight)
     private let tide = TideView()
-    private var neutralCanvas:Bool { usesDetail || page == .bot || activeRoom != nil }
+    private var neutralCanvas:Bool { usesDetail || page != .tools }
     private let scroll = ToolViewport()
     private let content = UIView()
     private let pageStack = UIStackView()
-    private let suggestions = UIStackView()
     private var restingDock:NSLayoutConstraint!
     private var keyboardDock:NSLayoutConstraint!
     private var minimumContent:NSLayoutConstraint!
     private var fittedContent:NSLayoutConstraint!
     private let toolsTitle = label("Tools",.list)
-    private func addSuggestions() {
-        suggestions.axis = .vertical
-        suggestions.alignment = .fill
-        suggestions.spacing = 2
-        suggestions.isHidden = true
-        for (symbol,title,seed) in [
-            ("square.and.pencil","Write or edit","Help me write "),
-            ("lightbulb","Think through an idea","Help me think through this idea: "),
-            ("checklist","Turn notes into a plan","Make a plan from these notes: ")
-        ] {
-            let control = PressFeedbackButton(type:.custom)
-            var style = UIButton.Configuration.plain()
-            style.title = L10n.string(title, table: .common)
-            style.image = StarterGlyph.image(symbol)
-            style.imagePadding = 14
-            style.contentInsets = .init(top:8,leading:12,bottom:8,trailing:12)
-            control.contentHorizontalAlignment = .leading
-            style.baseForegroundColor = TideTheme.reply.color
-            style.titleAlignment = .leading
-            control.configuration = style
-            control.heightAnchor.constraint(greaterThanOrEqualToConstant:44).isActive = true
-            control.addAction(UIAction { [weak self] _ in self?.compose(seed:L10n.string(seed, table: .common)) },for:.touchUpInside)
-            suggestions.addArrangedSubview(control)
-        }
-        footer.addArrangedSubview(suggestions)
-        suggestions.widthAnchor.constraint(equalTo:footer.widthAnchor).isActive = true
-    }
-    private func updateStarterVisibility() {
-        let show = expanded && page == .chat && conversation == nil && !editingDraft && dock.textView.text.isEmpty &&
-          !traitCollection.preferredContentSizeCategory.isAccessibilityCategory &&
-          view.bounds.height > suggestions.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + 260
-        if suggestions.isHidden == show { suggestions.isHidden = !show }
-        if page == .chat { pageStack.isHidden = show }
-    }
     private var lastColumns = 0
     private let toolGrid = ToolGrid()
     private var toolConstraints:[NSLayoutConstraint] = []
@@ -420,49 +509,103 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         }
     }
     private var tools: [UIButton] = []
-    private let footer = UIStackView()
-    private let tabs = UIStackView()
-    private let selection = UIVisualEffectView()
-    private let lensMask = CAGradientLayer()
-    private let rimMask = CAGradientLayer()
-    private let opticalOverlay = UIView()
-    private let rim = LensBand()
-    private let rimGlyphs = UIStackView()
+    let footer = UIStackView()
+    private let footerFade = FooterFade()
+    var duoChatFooter:UIView? { onNativeTab == nil ? nil : footer }
+    lazy var ribbon = TabRibbon(Page.allCases.map { page in
+        page == .bot ? (L10n.string(page.title,table:.common),DotMark.image,DotMark.solid)
+            : (L10n.string(page.title,table:.common),glyph(page.symbol),glyph(page.symbol + ".fill"))
+    })
+    private let stage = TabStage()
+    /// Everything that belongs to the page in view, down to its input.
+    private var stageViews:[UIView] {
+        let content:[UIView] = activeRoom.map { [$0.view] } ?? (page == .projects ? [projects.view,newProject] : [scroll,footerFade,page == .tools ? toolSearch : dock])
+        let chrome:[UIView] = [lead,projectPill,toolsTitle,modes]
+        return (content + chrome).filter { !$0.isHidden && $0.alpha > 0 }
+    }
     private let dock = GlassInput()
-    private var tabActionButton: GlyphButton!
-    private let actionSymbol = UIImageView()
-    private enum TabAction { case settings, voice, temporary, conversation }
+    var tabActionButton: GlyphButton!
+    private var companionVisible = false
+    private let actionGlass = GlassActions()
+    private var leadSymbol = "line.3.horizontal"
+    private lazy var companionButton = GlyphButton("companion","Companion") { [weak self] in
+        guard let self, page == .bot, detail == nil, presentedViewController == nil, drawer.isHidden else { return }
+        view.endEditing(true)
+        CompanionMessages.shared.bind(bot?.archive?.attachments.owner, temporary:bot?.temporary == true)
+        CompanionPresenter.show(from:self, dialogue:bot?.voiceDialogue)
+    }
+    private enum TabAction { case settings, voice, temporary, conversation, tasks }
     private var activeAction: TabAction?
 
 
-    private func updateTabAction(animated: Bool) {
-        let hideAction = page == .tools || detail != nil
-        tabActionButton.isHidden = hideAction
-        tabActionButton.accessibilityElementsHidden = hideAction
+    func updateTabAction() {
+        let hideAction = page == .tools || detail != nil || page == .projects && projectRoom == nil
+        companionVisible = page == .bot && detail == nil
+        setChromeVisible(companionVisible, button: companionButton)
+        let replacing = !tabActionButton.isHidden && tabActionButton.alpha > 0 && activeAction != nil
+        setChromeVisible(!hideAction, button: tabActionButton)
+        if railProjectBack.superview != nil { railProjectBack.isHidden = !inProject || detail != nil }
         guard !hideAction else { return }
-        let next: TabAction = page == .bot ? .voice : (conversation == nil ? .temporary : .conversation)
+        let next: TabAction = page == .bot ? .voice : page == .projects ? .tasks : (conversation == nil ? .temporary : .conversation)
         tabActionButton.isEnabled = next != .voice || bot?.canTalk == true
         guard next != activeAction else { return }
         tabActionButton.menu = next == .conversation ? conversation?.conversationMenu() : nil
         tabActionButton.showsMenuAsPrimaryAction = next == .conversation
-        let previous = activeAction
         activeAction = next
-        let settings = UIImage(systemName:"slider.horizontal.3",withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.regular))
+        let settings = UIImage(icon:"slider.horizontal.3",withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.regular))
         let temporary = next == .temporary
-        tabActionButton.accessibilityLabel = L10n.string(temporary ? "Temporary chat" : next == .voice ? "Voice conversation" : next == .conversation ? "Conversation" : "Settings", table: .common)
-        tabActionButton.accessibilityIdentifier = temporary ? "temporary-chat" : nil
+        tabActionButton.accessibilityLabel = L10n.string(temporary ? "Incognito chat" : next == .voice ? "Voice conversation" : next == .conversation ? "Conversation" : next == .tasks ? "Tasks" : "Settings", table: .common)
+        tabActionButton.accessibilityIdentifier = temporary ? "temporary-chat" : next == .tasks ? "project-tasks" : nil
         let image = temporary ? TemporaryChat.symbol : next == .voice
-            ? UIImage(systemName:"phone",withConfiguration:UIImage.SymbolConfiguration(pointSize:19,weight:.regular)) : next == .conversation ? glyph("more") : settings
-        if animated, let image, !UIAccessibility.isReduceMotionEnabled {
-            if !temporary && previous != .temporary {
-                actionSymbol.setSymbolImage(image,contentTransition:.replace)
-            } else {
-                // The dotted conversation glyph is custom artwork, not an SF Symbol.
-                UIView.transition(with:actionSymbol,duration:0.18,options:[.transitionCrossDissolve,.beginFromCurrentState,.allowUserInteraction]) {
-                    self.actionSymbol.image = image
-                }
+            ? glyph("phone") : next == .conversation ? glyph("more") : next == .tasks ? glyph("checklist") : settings
+        actionGlass.replace(image,on:tabActionButton,animated:replacing)
+    }
+
+    private func setChromeVisible(_ visible: Bool, button: GlyphButton) {
+        // Alpha is the destination even while the presentation layer is moving.
+        // Compare the requested state, not presentation alpha. A press can
+        // still be ending when the sidebar reopens or a tab switch reverses.
+        if visible == button.isUserInteractionEnabled,
+           visible ? (!button.isHidden && button.alpha == 1) : (button.isHidden || button.alpha == 0) { return }
+        button.isUserInteractionEnabled = visible
+        button.accessibilityElementsHidden = !visible
+        // The two actions are one piece of glass that divides and closes up again.
+        if button === lead && expanded && !visible {
+            button.layer.removeAllAnimations()
+            button.isHidden = true
+            button.alpha = 0
+            button.transform = .identity
+            return
+        }
+        if button === companionButton, button.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            actionGlass.divide(companionButton,from:tabActionButton,visible:visible)
+            return
+        }
+        button.imageView?.alpha = 1
+        let motion = !UIAccessibility.isReduceMotionEnabled
+        let small = motion ? CGAffineTransform(scaleX:0.82,y:0.82) : .identity
+        if visible && button.isHidden {
+            UIView.performWithoutAnimation {
+                button.alpha = 0
+                button.transform = small
+                button.isHidden = false
             }
-        } else { actionSymbol.image = image }
+        }
+        let apply = {
+            button.alpha = visible ? 1 : 0
+            button.transform = visible ? .identity : small
+        }
+        guard button.window != nil else {
+            apply()
+            button.isHidden = !visible
+            return
+        }
+        UIView.animate(withDuration:motion ? (visible ? 0.28 : 0.18) : 0.12,delay:0,
+                       options:[.beginFromCurrentState,.allowUserInteraction,.curveEaseInOut],
+                       animations:apply) { [weak button] _ in
+            guard let button, button.alpha == 0 else { return }
+            button.isHidden = true
+        }
     }
 
     private var footerWidth: NSLayoutConstraint!
@@ -470,71 +613,17 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     private let toolSearch = UISearchTextField()
     private let drawer = NavigationDrawer()
     private var drawerRequest = UUID()
-    private let media = MediaSelection()
+    let media = MediaSelection()
     private var files: [DraftFile] = []
-    private let lensGlyphs = UIStackView()
     private let speech = VoiceDraft()
-    private var lead: GlyphButton!
+    var lead: GlyphButton!
     private var topAlignment: NSLayoutConstraint!
     private var centerAlignment: NSLayoutConstraint!
     private var editingDraft = false
-    private let tabMotion = TabMotion()
-    private weak var departingDot:UIView?
-
-    private func liftIdentity(_ identity:UIView) {
-        guard identity.window != nil, let copy = identity.snapshotView(afterScreenUpdates:false) else { return }
-        let layer = identity.layer.presentation() ?? identity.layer
-        copy.isUserInteractionEnabled = false
-        copy.accessibilityElementsHidden = true
-        copy.bounds = identity.bounds
-        copy.center = identity.convert(CGPoint(x:identity.bounds.midX,y:identity.bounds.midY),to:view)
-        copy.transform = layer.affineTransform()
-        copy.alpha = CGFloat(layer.opacity)
-        identity.layer.removeAnimation(forKey:"dot.enter")
-        view.addSubview(copy)
-        departingDot = copy
-        UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0.12 : 0.21,delay:0,
-                       options:[.curveEaseIn,.allowUserInteraction]) {
-            copy.alpha = 0
-            if !UIAccessibility.isReduceMotionEnabled {
-                copy.transform = CGAffineTransform(translationX:0,y:-21).scaledBy(x:0.74,y:0.74)
-            }
-        } completion: { _ in copy.removeFromSuperview() }
-    }
-
-    private func landIdentity(_ identity:UIView) {
-        let prior = departingDot?.layer.presentation()
-        let start = prior?.affineTransform() ?? CGAffineTransform(translationX:0,y:-21).scaledBy(x:0.74,y:0.74)
-        let reveal = CABasicAnimation(keyPath:"opacity")
-        reveal.fromValue = prior?.opacity ?? 0
-        reveal.toValue = 1
-        reveal.duration = 0.16
-        identity.layer.add(reveal,forKey:"dot.opacity")
-        departingDot?.removeFromSuperview()
-        guard !UIAccessibility.isReduceMotionEnabled else { return }
-        let settle = CASpringAnimation(keyPath:"transform")
-        settle.mass = 1
-        settle.stiffness = 310
-        settle.damping = 27
-        settle.fromValue = CATransform3DMakeAffineTransform(start)
-        settle.toValue = CATransform3DIdentity
-        settle.duration = settle.settlingDuration
-        identity.layer.add(settle,forKey:"dot.enter")
-    }
-    private var page = Page.chat
-    private var speechPrefix = ""
-    private var tabButtons: [UIButton] = []
-    private var selectionAnimator: UIViewPropertyAnimator?
-    private var closestTab = 0
-    private var lensOffset: CGFloat = 0
-    private var lensStartOffset: CGFloat = 0
-    private var lensTargetOffset: CGFloat = 0
-    private var dragAnchor:CGFloat = 0
-    private var previousSample:(time:CFTimeInterval,speed:CGFloat)?
-    private var releaseSpeed:CGFloat = 0
-    private var lastSelectionWidth: CGFloat = 0
-    private let attachmentCache = DraftMediaCache()
-    private lazy var workspace: NativeWorkspace = {
+    var page = Page.chat
+    private lazy var voiceNote = Dictation(speech,dock)
+    let attachmentCache = DraftMediaCache()
+    lazy var workspace: NativeWorkspace = {
         let controller = NativeWorkspace(attachmentCache:attachmentCache)
         controller.onLogout = { [weak self] in
             VeloxityShortcuts.refresh()
@@ -549,9 +638,17 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             bot?.resetSession()
             parkedHomeDrafts.removeAll()
             clearConversation()
+            dropProjects()
             dock.textView.text = ""; files = []; refreshFiles(); refreshDock()
         }
-        controller.onTab = { [weak self] name in if let page = Page.allCases.first(where:{$0.title == name}) { self?.select(page) } }
+        controller.onTab = { [weak self] name in
+            guard name != "Search" else {
+                let leaving = self?.presentedViewController?.transitionCoordinator
+                if leaving?.animate(alongsideTransition:nil,completion:{ _ in self?.showSearch() }) != true { self?.showSearch() }
+                return
+            }
+            if let page = Page.allCases.first(where:{$0.title == name}) { self?.select(page) }
+        }
         controller.homeRoute = { [weak self] in self?.routeToHome($0) }
         return controller
     }()
@@ -570,7 +667,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         if restore { (pad?.sidebar ?? sidebar)?.selection = previousSelection }
         previousSelection = nil
     }
-    func textViewDidChangeSelection(_ textView:UITextView) { dock.refreshCommands(); dock.suggest(in:nil) }
+    func textViewDidChangeSelection(_ textView:UITextView) { dock.refreshCommands(); dock.suggest(in:nil,past:bot?.temporary == true ? nil : bot?.archive?.threads) }
     @objc private func updateProfile() { updateSelection(animate:false) }
     private var parkedHomeDrafts = [String:(String,[DraftFile],ComposerPlugin?)]()
     private static var draftSpace:String {
@@ -581,6 +678,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         let next = Self.draftSpace
         guard isolatedWorkspace != next else { return }
         speech.stop()
+        dock.photoGuide.reset()
         parkedHomeDrafts[isolatedWorkspace] = (dock.textView.text ?? "",files,dock.selectedPlugin)
         isolatedWorkspace = next
         let restored = parkedHomeDrafts.removeValue(forKey:next) ?? ("",[],nil)
@@ -601,6 +699,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         fileTask?.cancel()
         cancelLibrary()
         clearConversation()
+        dropProjects()
         bot?.suspendDraft()
         bot?.open(.workspace)
         refreshSidebar()
@@ -610,30 +709,45 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     override func viewDidLoad() {
         super.viewDidLoad()
         NotificationCenter.default.addObserver(self,selector:#selector(openInvitation),name:AppDelegate.openInvitation,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(conversationsChanged),name:ChatArchive.stored,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(intelligenceChanged),name:IntelligencePolicy.changed,object:nil)
         tide.neutral = neutralCanvas
         view.install(tide)
         tide.pinEdges(to: view)
         lead = GlyphButton("line.3.horizontal", "Conversations") { [weak self] in
             guard let self else { return }
-            if self.editingDraft { self.closeEditor() } else { self.toggleSidebar() }
+            if self.editingDraft { self.closeEditor() } else if self.inProject { self.stepBack() } else { self.toggleSidebar() }
         }
         let options = GlyphButton("slider.horizontal.3", "Settings") { [weak self] in
             guard let self else { return }
             if page == .bot { bot?.startConversation() }
+            else if page == .projects { showTasks() }
             else if page == .chat { if conversation == nil { startTemporaryChat() } }
             else { open(.settings) }
         }
         options.configuration?.image = nil
         options.setImage(nil,for:.normal)
-        actionSymbol.contentMode = .center
-        actionSymbol.tintColor = TideTheme.ink.color
-        actionSymbol.isUserInteractionEnabled = false
-        options.install(actionSymbol)
-        actionSymbol.pinEdges(to:options)
         view.install(lead)
         tabActionButton = options
-        view.install(options)
+        view.install(actionGlass)
+        actionGlass.pinEdges(to:view)
+        actionGlass.hold(options)
+        let companion = companionButton
+        companion.accessibilityIdentifier = "home.companion"
+        companion.accessibilityLabel = L10n.string("voice.voice_stage.companion",table:.voice)
+        companion.isHidden = true
+        companion.isUserInteractionEnabled = false
+        companion.accessibilityElementsHidden = true
+        actionGlass.hold(companion)
+        companionBeside = [
+            companion.trailingAnchor.constraint(equalTo:options.leadingAnchor,constant:-10),
+            companion.centerYAnchor.constraint(equalTo:options.centerYAnchor)
+        ]
+        companionBelow = [
+            companion.centerXAnchor.constraint(equalTo:options.centerXAnchor),
+            companion.topAnchor.constraint(equalTo:options.bottomAnchor,constant:DuoActionRail.spacing)
+        ]
+        NSLayoutConstraint.activate(companionBeside)
         modes.selectedSegmentIndex = 0
         modes.isHidden = true
         modes.accessibilityIdentifier = "workspace-mode"
@@ -655,7 +769,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.showsVerticalScrollIndicator = false
         toolsTitle.accessibilityTraits.insert(.header)
-        toolsTitle.font = .preferredFont(forTextStyle:.headline)
+        toolsTitle.font = .face(forTextStyle:.headline)
         toolsTitle.isHidden = true
         view.install(toolsTitle)
         toolsTitle.centerXAnchor.constraint(equalTo:view.safeAreaLayoutGuide.centerXAnchor).isActive = true
@@ -670,17 +784,20 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         view.install(footer)
         footer.axis = .vertical
         footer.alignment = .center
-        footer.spacing = 14
+        footer.spacing = 12
         let dismissKeyboard = UITapGestureRecognizer(target:self,action:#selector(closeEditor))
         dismissKeyboard.delegate = self
         scroll.addGestureRecognizer(dismissKeyboard)
         dock.accessibilityIdentifier = "homeComposer"
-        addSuggestions()
-        scroll.tideEdges(top:[lead,options,toolsTitle,modes],bottom:[footer])
+        scroll.tideEdges(top:[lead,options,companion,toolsTitle,modes],bottom:[footer])
         footer.addArrangedSubview(dock)
         footer.addArrangedSubview(toolSearch)
+        footer.addArrangedSubview(newProject)
+        newProject.isHidden = true
+        newProject.widthAnchor.constraint(equalTo:footer.widthAnchor).isActive = true
+        newProject.heightAnchor.constraint(greaterThanOrEqualToConstant:52).isActive = true
         toolSearch.accessibilityIdentifier = "toolSearch"
-        styleSearch(toolSearch)
+        styleSearch(toolSearch,radius:TideTheme.compactComposerRadius)
         toolSearch.attributedPlaceholder = NSAttributedString(string:L10n.string("Search tools", table: .common),attributes:[.foregroundColor:TideTheme.secondary.color])
         let lineHeight = GlassInput.compactHeight(for:traitCollection)
         promptHeight.constant = lineHeight
@@ -690,90 +807,28 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         toolSearch.widthAnchor.constraint(equalTo:footer.widthAnchor).isActive = true
         toolSearch.addTarget(self,action:#selector(filterTools),for:.editingChanged)
         toolSearch.addTarget(self,action:#selector(searchFocusChanged),for:[.editingDidBegin,.editingDidEnd])
-        let nav = UIView()
-        nav.backgroundColor = .clear
-        nav.layer.cornerRadius = TideTheme.hit / 2
+        footerFade.install(over:scroll,from:footer.topAnchor)
+        let nav = ribbon
         footer.addArrangedSubview(nav)
-        nav.install(selection)
-        nav.install(tabs)
-        tabs.pinEdges(to:nav)
-        tabs.distribution = .fillEqually
-        let scrub = UIPanGestureRecognizer(target:self,action:#selector(scrubTabs(_:)))
-        scrub.maximumNumberOfTouches = 1
-        scrub.delegate = self
-        tabs.addGestureRecognizer(scrub)
-        selection.clipsToBounds = true
-        selection.layer.cornerCurve = .continuous
-        updateTabMaterial()
-        NotificationCenter.default.addObserver(self, selector:#selector(updateTabMaterial), name:UIAccessibility.reduceTransparencyStatusDidChangeNotification, object:nil)
-        selection.layer.cornerRadius = TideTheme.hit / 2
-        selection.isUserInteractionEnabled = false
-        selection.isAccessibilityElement = false
-        for destination in Page.allCases {
-            let button = UIButton(type:.system)
-            button.setImage(glyph(destination.symbol, withConfiguration:UIImage.SymbolConfiguration(pointSize:18, weight:.medium)), for:.normal)
-            button.accessibilityLabel = L10n.string(destination.title, table: .common)
-            button.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                if page == destination {
-                    if compactLibrary != nil { closeDetail() }
-                    return
-                }
-                select(destination)
-            },for:.touchUpInside)
-            tabs.addArrangedSubview(button)
-            tabButtons.append(button)
+        stage.marks = [glyph(Page.chat.symbol + ".fill"),DotMark.solid,glyph(Page.projects.symbol + ".fill"),glyph(Page.tools.symbol + ".fill")]
+        nav.pick = { [weak self] index in
+            guard let self, let next = Page(rawValue:index) else { return }
+            if page == next {
+                if detail == nil, inProject { stepOut() }
+                return
+            }
+            select(next)
         }
-        nav.bringSubviewToFront(selection)
-        lensMask.colors = [UIColor.clear.cgColor,UIColor.black.cgColor,UIColor.black.cgColor,UIColor.clear.cgColor]
-        lensMask.locations = [0,0.17,0.83,1]
-        lensMask.startPoint = CGPoint(x:0,y:0.5); lensMask.endPoint = CGPoint(x:1,y:0.5)
-        opticalOverlay.isUserInteractionEnabled = false; opticalOverlay.accessibilityElementsHidden = true
-        opticalOverlay.clipsToBounds = true; opticalOverlay.layer.cornerRadius = TideTheme.hit/2
-        nav.install(opticalOverlay)
-        NSLayoutConstraint.activate([opticalOverlay.leadingAnchor.constraint(equalTo:nav.leadingAnchor),opticalOverlay.topAnchor.constraint(equalTo:nav.topAnchor),
-            opticalOverlay.widthAnchor.constraint(equalTo:selection.widthAnchor),opticalOverlay.heightAnchor.constraint(equalTo:selection.heightAnchor)])
-        let core = LensBand()
-        opticalOverlay.install(core); core.pinEdges(to:opticalOverlay)
-        core.layer.mask = lensMask
-        opticalOverlay.install(rim); rim.pinEdges(to:opticalOverlay)
-        rimMask.colors = [UIColor.clear.cgColor,UIColor.black.cgColor,UIColor.clear.cgColor,UIColor.clear.cgColor,UIColor.black.cgColor,UIColor.clear.cgColor]
-        rimMask.locations = [0,0.10,0.31,0.69,0.90,1]
-        rimMask.startPoint = lensMask.startPoint; rimMask.endPoint = lensMask.endPoint; rim.layer.mask = rimMask
-        rim.install(rimGlyphs); rimGlyphs.distribution = .fillEqually
+        installProjects()
+        nav.scrub = { [weak self] in self?.scrub($0) }
         nav.install(workBadge)
-        let dot = tabButtons[Page.bot.rawValue]
+        let dot = nav.buttons[Page.bot.rawValue]
         NSLayoutConstraint.activate([
             workBadge.centerXAnchor.constraint(equalTo:dot.centerXAnchor,constant:12),
             workBadge.centerYAnchor.constraint(equalTo:dot.centerYAnchor,constant:-14),
             workBadge.widthAnchor.constraint(equalToConstant:30),
             workBadge.heightAnchor.constraint(equalToConstant:17)
         ])
-        let renderer = CIContext(options:[.cacheIntermediates:false])
-        for page in Page.allCases {
-            let base = glyph(page.symbol+".fill")
-            let icon = UIImageView(); icon.contentMode = .center; icon.tintColor = TideTheme.ink.color
-            if let base {
-                let bitmap = UIGraphicsImageRenderer(size:CGSize(width:34,height:34)).image { _ in base.draw(in:CGRect(x:4,y:4,width:26,height:26)) }
-                if let input = CIImage(image:bitmap), let cg = renderer.createCGImage(input.applyingGaussianBlur(sigma:2.2*bitmap.scale),from:input.extent) {
-                    icon.image = UIImage(cgImage:cg,scale:bitmap.scale,orientation:.up).withRenderingMode(.alwaysTemplate)
-                }
-            }
-            rimGlyphs.addArrangedSubview(icon)
-        }
-        NSLayoutConstraint.activate([rimGlyphs.leadingAnchor.constraint(equalTo:rim.leadingAnchor),rimGlyphs.topAnchor.constraint(equalTo:rim.topAnchor),
-            rimGlyphs.widthAnchor.constraint(equalTo:tabs.widthAnchor),rimGlyphs.heightAnchor.constraint(equalTo:tabs.heightAnchor)])
-        core.install(lensGlyphs)
-        lensGlyphs.distribution = .fillEqually
-        lensGlyphs.isUserInteractionEnabled = false
-        lensGlyphs.accessibilityElementsHidden = true
-        for destination in Page.allCases {
-            let icon = UIImageView(image:glyph(destination.symbol + ".fill",withConfiguration:UIImage.SymbolConfiguration(pointSize:22,weight:.semibold)))
-            icon.contentMode = .center; icon.tintColor = TideTheme.ink.color
-            lensGlyphs.addArrangedSubview(icon)
-        }
-        NSLayoutConstraint.activate([lensGlyphs.widthAnchor.constraint(equalTo:tabs.widthAnchor),lensGlyphs.heightAnchor.constraint(equalTo:tabs.heightAnchor),
-            lensGlyphs.topAnchor.constraint(equalTo:core.topAnchor),lensGlyphs.leadingAnchor.constraint(equalTo:core.leadingAnchor)])
         let safe = view.safeAreaLayoutGuide
         topAlignment = pageStack.topAnchor.constraint(equalTo:content.topAnchor, constant:TideTheme.row)
         centerAlignment = pageStack.centerYAnchor.constraint(equalTo:content.centerYAnchor)
@@ -813,10 +868,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             footer.widthAnchor.constraint(lessThanOrEqualToConstant:600),
             restingDock,
             dock.widthAnchor.constraint(equalTo:footer.widthAnchor),
-            nav.widthAnchor.constraint(equalToConstant:TideTheme.tabWidth),
-            selection.widthAnchor.constraint(equalTo:nav.widthAnchor, multiplier:1/3),
-            selection.leadingAnchor.constraint(equalTo:nav.leadingAnchor), selection.topAnchor.constraint(equalTo:nav.topAnchor),
-            selection.heightAnchor.constraint(equalTo:nav.heightAnchor)
+            nav.widthAnchor.constraint(equalToConstant:TabRibbon.pitch * CGFloat(Page.allCases.count))
         ])
         navHeight = nav.heightAnchor.constraint(equalToConstant:TideTheme.hit)
         navHeight.priority = .required
@@ -827,28 +879,44 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         dock.textView.delegate = self
         dock.begin = { [weak self] in
             guard let self else { return }
-            if self.editingDraft { self.showEffort() } else { self.compose() }
+            if self.editingDraft || !self.files.isEmpty { self.showEffort() } else { self.compose() }
         }
         dock.perform = { [weak self] in self?.performDockAction() }
         media.host = self
+        dock.onPaste = { [weak self] file in self?.media.receive?(file) }
+        dock.photoGuide.host = self
         media.receive = { [weak self] file in
             guard let self else { return }
             guard file.bytes.count <= 8*1024*1024, files.count < 8 else { media.error("Up to 8 files, 8 MB each"); return }
             files.append(file); refreshFiles(); refreshDock()
+            dock.photoGuide.check(files, in: dock)
         }
         dock.mic.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            speechPrefix = dock.textView.text.isEmpty ? "" : dock.textView.text + " "
-            Task { await self.speech.start() }
+            if editingDraft { closeEditor() }
+            voiceNote.start()
         }, for:.touchUpInside)
-        view.install(drawer); drawer.pinEdges(to:view)
+        dock.hold = { [weak self] down in
+            guard let self else { return }
+            if down { voiceNote.start() } else { voiceNote.end(.stop) }
+        }
+        dock.converse = { [weak self] in self?.startVoice() }
+        voiceNote.changed = { [weak self] in self?.refreshDock(); self?.updateGreeting() }
+        voiceNote.failed = { [weak self] message in self?.media.error(message) }
+        voiceNote.send = { [weak self] in self?.performDockAction() }
         drawer.host = self
         drawer.choose = { [weak self] id in
             guard let self else { return }
             if let tab = Page.allCases.first(where:{$0.title == id}) { select(tab); return }
             switch id {
             case "settings": open(.settings)
-            case "new": clearConversation(); compose()
+            case "search": showSearch()
+            case "new": closeDetail(); clearConversation(); compose()
+            case "history": open(.history)
+            case "projects","Projects": open(.projects)
+            case "files": open(.files)
+            case "scheduled": open(.scheduled)
+            case "starmesh": open(.starmesh)
             default: open(.thread(id))
             }
         }
@@ -859,6 +927,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             if home.page == .tools { home.filterTools() }
         }
         let reveal = UIPanGestureRecognizer(target:self,action:#selector(revealDrawer(_:)))
+        reveal.maximumNumberOfTouches = 1
         reveal.delegate = self
         view.addGestureRecognizer(reveal)
         scroll.panGestureRecognizer.require(toFail:reveal)
@@ -866,42 +935,18 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         dock.onBrowseFiles = { [weak self] in self?.media.documents() }
         dock.add.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            media.showMenu(over:self, anchor:dock.add,includePlugins:!speech.active) { [weak self] in
+            media.showMenu(over:self, anchor:dock.add,includePlugins:!speech.active,prompts:{ [weak self] in self?.showPrompts { self?.take($0) } }) { [weak self] in
                 self?.compose()
                 self?.dock.beginPluginSearch()
             }
         },for:.touchUpInside)
-        speech.onText = { [weak self] phrase in
-            guard let self else { return }
-            var value = self.speechPrefix + phrase
-            while value.utf16.count > 16000 { value.removeLast() }
-            self.dock.textView.text = value
-            self.refreshDock()
-            self.updateGreeting()
-        }
-        speech.onState = { [weak self] _ in self?.refreshDock() }
-        speech.onError = { [weak self] message in self?.media.error(message) }
         NotificationCenter.default.addObserver(self, selector:#selector(stopVoice), name:UIApplication.didEnterBackgroundNotification, object:nil)
         NotificationCenter.default.addObserver(self, selector:#selector(stopVoice), name:AVAudioSession.interruptionNotification, object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(updateProfile),name:.botProfileDidChange,object:nil)
         select(.chat, animate:false)
     }
 
-    @objc private func updateTabMaterial() {
-        if UIAccessibility.isReduceTransparencyEnabled {
-            selection.effect = nil
-            selection.backgroundColor = TideTheme.button.color
-        } else {
-            selection.backgroundColor = .clear
-            if #available(iOS 26, *) {
-                let glass = UIGlassEffect(style:.regular)
-                glass.isInteractive = true
-                selection.effect = glass
-            } else { selection.effect = UIBlurEffect(style:.systemMaterial) }
-        }
-    }
-
-    @objc private func stopVoice() { tabMotion.cancel(); speech.stop(); bot?.speech.stop(); conversation?.speech.stop(); workspace.speech.stop() }
+    @objc private func stopVoice() { speech.stop(); bot?.speech.stop(); conversation?.speech.stop(); workspace.speech.stop() }
 
     override func viewDidAppear(_ animated:Bool) {
         super.viewDidAppear(animated)
@@ -921,6 +966,8 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             guard let id = try? await HybridRuntime.archiveID(ChatAPI()),
                   let archive = try? await Task.detached(operation:{ try ChatArchive(user:id) }).value,
                   !Task.isCancelled, let self else { return }
+            // Tasks that were cut off go on without a visit to their project.
+            if ProjectDesk.shared.owner != id { readyProjects() }
             dock.connectFiles(archive,receive:media.receive,error:{ [weak self] in self?.media.error($0) })
         }
         openInvitation()
@@ -937,11 +984,19 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         sidePage = page
         sidePosition = rail
         NSLayoutConstraint.deactivate(sideActions)
+        if rail == nil || page != .projects { railProjectBack.removeFromSuperview() }
         if let rail {
             NSLayoutConstraint.deactivate(standardActions)
             // With little vertical room, keep the keyboard dismissal on the
             // tab axis and move Temporary Chat into the header.
-            if page == .chat && !railFitsChat {
+            if page == .projects {
+                if railProjectBack.superview == nil {
+                    railProjectBack.translatesAutoresizingMaskIntoConstraints = false
+                    railProjectBack.accessibilityIdentifier = "project-back"
+                    view.insertSubview(railProjectBack,belowSubview:actionGlass)
+                }
+                sideActions = rail.constraints(in:view,first:railProjectBack,second:tabActionButton)
+            } else if page == .chat && !railFitsChat {
                 sideActions = standardActions
             } else {
                 sideActions = rail.constraints(in:view,first:tabActionButton,second:nil)
@@ -949,8 +1004,9 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             if collapseDraft.superview == nil {
                 // A fold can restore this strip while a detail is on screen.
                 // Keep it beneath that detail, just like the other home actions.
+                collapseDraft.isHidden = true
                 collapseDraft.translatesAutoresizingMaskIntoConstraints = false
-                view.insertSubview(collapseDraft,belowSubview:tabActionButton)
+                view.insertSubview(collapseDraft,belowSubview:actionGlass)
                 collapseDraft.accessibilityElementsHidden = detail != nil
                 collapseDraft.accessibilityIdentifier = "collapse-draft"
             }
@@ -964,7 +1020,15 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             collapseDraft.removeFromSuperview()
             NSLayoutConstraint.activate(standardActions)
         }
-        updateTabAction(animated:false)
+        // Dot's two calls share the rail. Beside each other, one of them would
+        // leave the display edge and float over the conversation.
+        // The keyboard leaves a shorter strip, so the pair closes up a little.
+        let room = rail.map { $0.bottom + DuoActionRail.spacing - $0.top - 2 * TideTheme.hit } ?? 0
+        let stacked = rail != nil && room >= 3
+        companionBelow.last?.constant = min(DuoActionRail.spacing,max(3,room))
+        NSLayoutConstraint.deactivate(stacked ? companionBeside : companionBelow)
+        NSLayoutConstraint.activate(stacked ? companionBelow : companionBeside)
+        updateTabAction()
         updateLead()
     }
 
@@ -976,10 +1040,19 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     }
     private func updateLead() {
         let lower = sidePosition != nil && page == .chat && editingDraft
-        if sidePosition != nil { collapseDraft.isHidden = !lower }
-        lead.isHidden = lower || (expanded && !editingDraft)
+        if sidePosition != nil { setChromeVisible(lower, button: collapseDraft) }
+        let projectOnRail = railProjectBack.superview != nil && inProject
+        if railProjectBack.superview != nil {
+            railProjectBack.isHidden = !projectOnRail || detail != nil
+        }
+        setChromeVisible(!lower && !projectOnRail && (!expanded || editingDraft || inProject), button: lead)
     }
 
+    // The first layout can run before there is a window to measure.
+    override func viewIsAppearing(_ animated:Bool) {
+        super.viewIsAppearing(animated)
+        view.setNeedsLayout()
+    }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if tide.neutral != neutralCanvas { tide.neutral = neutralCanvas }
@@ -990,16 +1063,15 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         (pad?.sidebar ?? sidebar)?.alignHeader(to:lead)
         let width = view.safeAreaLayoutGuide.layoutFrame.width
         // Reserve header space only for controls that actually remain here.
-        let headerActions = railFitsChat && lead.isHidden ? 0 : TideTheme.hit + 8
+        let headerActions = railFitsChat && lead.alpha == 0 ? 0 : TideTheme.hit + 8
         let fitsModes = width >= 158 + 2 * (spacing.controls + headerActions)
-        modes.isHidden = !expanded || page != .chat || conversation != nil || !fitsModes || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        modes.isHidden = !wide || page != .chat || conversation != nil || !fitsModes || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         gridLead.constant = spacing.grid
         gridTrail.constant = -spacing.grid
         let restOffset: CGFloat = spacing.bottom > 0 ? -spacing.bottom : (view.safeAreaInsets.bottom >= 24 ? 10 : -4)
-        restingDock.constant = restOffset
+        restingDock.constant = DuoActionRail.footerOffset(in:self) ?? restOffset
         keyboardDock.constant = -max(8,spacing.bottom)
-        footerWidth.constant = -2 * (editingDraft ? spacing.composer : spacing.grid)
-        updateStarterVisibility()
+        footerWidth.constant = -2 * (editingDraft ? spacing.composer : spacing.dock)
         let top = max(0,lead.frame.maxY-scroll.frame.minY+8)
         let bottom = max(0,scroll.frame.maxY-footer.frame.minY+8)
         if scroll.contentInset.top != top || scroll.contentInset.bottom != bottom {
@@ -1011,20 +1083,25 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         }
         updateGreeting()
         if page == .tools && lastColumns != toolColumns { reflowTools(keepPosition:true) }
-        compactLibrary?.updateTableInsets()
-        if tabs.bounds.width != lastSelectionWidth {
-            lastSelectionWidth = tabs.bounds.width
-            updateSelection(animate:false)
-        }
     }
 
-    private func select(_ next: Page, animate: Bool = true, onSettle: (() -> Void)? = nil) {
-        let enteringDot = page != .bot && next == .bot
-        let input:UIView = activeRoom?.dock ?? (page == .tools ? toolSearch : dock)
-        let transition = animate ? tabMotion.begin(in:view,above:input,below:page == .bot ? bot?.header : lead,rail:sidePosition,from:page.rawValue,to:next.rawValue) : nil
-        if transition != nil, page == .bot, next != .bot, let bot { liftIdentity(bot.dotTabIdentity) }
-        if compactLibrary != nil { closeDetail(restore:false) }
-        if !animate { tabMotion.cancel(); departingDot?.removeFromSuperview() }
+    private func scrub(_ event:TabRibbon.Event) {
+        switch event {
+        case .began:
+            view.endEditing(true)
+            stage.begin(stageViews,from:page.rawValue,in:view,below:footer)
+        case .moved(let position):
+            stage.move(position)
+            let distance = position - CGFloat(page.rawValue)
+            actionGlass.follow(opacity:TabStage.presence(distance),x:TabStage.offset(distance) * (view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -1 : 1))
+        case .ended(let index):
+            if let next = Page(rawValue:index), next != page { select(next,scrubbed:true) }
+            stage.land(stageViews,at:index)
+            actionGlass.settle()
+        }
+    }
+    private func select(_ next: Page, animate: Bool = true, scrubbed: Bool = false) {
+        if !scrubbed { stage.clear() }
         speech.stop()
         cancelLibrary()
         reloadBotOnReturn = false
@@ -1038,11 +1115,21 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             conversation.view.isHidden = next != .chat
         }
         if next != .bot, let bot { bot.suspendDraft(); bot.view.endEditing(true); bot.speech.stop(); bot.view.isHidden = true }
+        if next != .projects {
+            projects.leaveSearch()
+            projects.view.isHidden = true
+            if let room = errandRoom ?? projectRoom {
+                room.view.endEditing(true)
+                room.speech.stop()
+                room.saveCurrentDraft()
+                room.view.isHidden = true
+            }
+        }
         toolSearch.resignFirstResponder()
         toolSearch.text = nil
         dock.textView.resignFirstResponder()
         editingDraft = false
-        footerWidth.constant = -2 * workspaceSpacing.grid
+        footerWidth.constant = -2 * workspaceSpacing.dock
         scroll.isHidden = true
         page = next
         view.setNeedsLayout()
@@ -1050,7 +1137,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         pageStack.isHidden = false
         (pad?.sidebar ?? sidebar)?.highlight(next.title)
         onNativeTab?(next.rawValue)
-        modes.isHidden = !expanded || next != .chat || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        modes.isHidden = !wide || next != .chat || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         pageStack.alpha = 1
         pageStack.accessibilityElementsHidden = false
         // An inactive transcript must not pin the next editor to its keyboard
@@ -1058,7 +1145,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         searchHeight.isActive = next == .tools
         toolSearch.isHidden = next != .tools
         dock.isHidden = next != .chat || conversation != nil
-        if transition != nil { TideMotion.crossfade([tide]) }
+        if animate { TideMotion.crossfade([tide]) }
         tide.browsing = next == .tools
         tide.neutral = neutralCanvas
         view.backgroundColor = TideTheme.paper.color
@@ -1070,16 +1157,11 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         switch next {
         case .chat:
             if conversation != nil { break }
-            let greeting = label(greetingKey, .aside)
-            greeting.font = .preferredFont(forTextStyle:.title3)
-            greeting.textAlignment = .center
-            let prompt = label("What’s on your mind?", .aside, color:TideTheme.reply)
-            prompt.font = greeting.font
-            prompt.textAlignment = .center
-            prompt.accessibilityTraits.insert(.header)
-            pageStack.addArrangedSubview(greeting)
-            pageStack.addArrangedSubview(prompt)
-            pageStack.setCustomSpacing(4, after:greeting)
+            pageStack.addArrangedSubview(HomeGreeting(greetingKey))
+        case .projects:
+            (errandRoom ?? projectRoom)?.view.isHidden = false
+            projects.view.isHidden = projectRoom != nil
+            readyProjects()
         case .bot:
             if bot == nil {
                 let child = NativeWorkspace(attachmentCache:attachmentCache)
@@ -1102,8 +1184,8 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             }
             if let bot {
                 view.bringSubviewToFront(lead)
-                view.bringSubviewToFront(tabActionButton)
-                view.bringSubviewToFront(footer); view.bringSubviewToFront(drawer)
+                view.bringSubviewToFront(actionGlass)
+                view.bringSubviewToFront(footer)
                 bot.view.isHidden = false
                 bot.resumeBot()
             }
@@ -1112,41 +1194,30 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             // blocks the first frame of the selection animation.
             if tools.isEmpty {
                 addTools([(.files,"Files",.files),(.agents,"Subagents",.agents),(.studio,"Dot Studio",.studio)])
+                addTools([(.prompts,"Prompts",.prompts)])
                 addTools([(.health,"Health",nil),(.history,"Conversations",.history)])
                 addTools([(.plugins,"Plugins",.plugins),(.settings,"Settings",.settings)])
                 addTools([(.projects,"Projects",.projects)])
-                addTools([(.scheduled,"Scheduled",.scheduled),(.character,"Customize Dot",.character)])
+                addTools([(.starmesh,"StarMesh",.starmesh)])
+                addTools([(.scheduled,"Scheduled",.scheduled)])
                 addTools([(.skills,"Skills",.settingsPanel("Skills")),(.vault,"Vault",.settingsPanel("Vault"))])
             }
             filterTools()
         }
-        scroll.isHidden = next == .bot || (next == .chat && conversation != nil)
-        updateTabAction(animated:transition != nil)
-        updateSelection(animate:animate,onSettle:onSettle)
+        paintPill()
+        showNewProject()
+        scroll.isHidden = next == .bot || next == .projects || (next == .chat && conversation != nil)
+        footerFade.isHidden = scroll.isHidden
+        updateTabAction()
+        updateSelection(animate:animate)
         refreshDock()
         scroll.setContentOffset(CGPoint(x:0,y:-scroll.contentInset.top), animated:false)
-        if let transition {
-            // Only the page moves. Keep the field registered with the tabs,
-            // revealing the new editor at its final position.
-            if let activeRoom {
-                transition(activeRoom.tabContents)
-            } else { transition([scroll,suggestions]) }
-            // Never translate a glass button with the page behind it.
-            if enteringDot, let bot { landIdentity(bot.dotTabIdentity) }
-            for item in [toolsTitle, modes] where !item.isHidden {
-                let appear = CABasicAnimation(keyPath:"opacity")
-                appear.fromValue = 0
-                appear.toValue = 1
-                appear.duration = 0.18
-                item.layer.add(appear, forKey:"tab.chrome")
-            }
-            let field:UIView = activeRoom?.dock ?? (next == .tools ? toolSearch : dock)
-            let reveal = CABasicAnimation(keyPath:"opacity")
-            reveal.fromValue = 0.55
-            reveal.toValue = 1
-            reveal.duration = TideTheme.reducedTransition
-            field.layer.add(reveal,forKey:"input.change")
-        }
+        // A tap already names its page, so the page is simply there. The fixed
+        // controls stay put and only what they frame is replaced.
+        guard animate, !scrubbed else { return }
+        let field:UIView = activeRoom?.dock ?? (next == .tools ? toolSearch : next == .projects ? newProject : dock)
+        for item in (activeRoom?.tabContents ?? [next == .projects ? projects.view! : scroll]) + [toolsTitle,modes,projectPill] where !item.isHidden { TabStage.arrive(item,from:0,opacity:0) }
+        TabStage.arrive(field,from:0,opacity:0.55)
     }
 
     func openHealth() {
@@ -1157,7 +1228,6 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         exitTemporary()
         suspendBotForDetail()
         let health = HealthController()
-        health.modalPresentationStyle = .fullScreen
         display(health)
     }
 
@@ -1181,7 +1251,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             button.accessibilityLabel = L10n.string(name, table: .common)
             button.accessibilityIdentifier = name
             let title = label(name,.aside)
-            title.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.systemFont(ofSize:17,weight:.medium))
+            title.font = UIFontMetrics(forTextStyle:.body).scaledFont(for:.face(ofSize:17,weight:.medium))
             title.isAccessibilityElement = false
             let icon = UIImageView(image:symbol.image())
             icon.contentMode = .scaleAspectFit
@@ -1214,7 +1284,6 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         return max(1,min(5,Int((usable+16)/(minWidth+16))))
     }
     @objc private func filterTools() {
-        guard compactLibrary == nil else { return }
         reflowTools(keepPosition:false)
     }
     private func reflowTools(keepPosition:Bool) {
@@ -1225,11 +1294,11 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     }
 
     private func configureGrid(keepPosition:Bool) {
-        let query = ((compactLibrary == nil ? toolSearch.text : toolsQuery) ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+        let query = (toolSearch.text ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
         let inSidebar:Set<String> = ["Scheduled","Projects","Conversations","Settings"]
         let matches = tools.filter {
             if !query.isEmpty { return ($0.accessibilityLabel ?? "").localizedStandardContains(query) }
-            return !expanded || !inSidebar.contains($0.accessibilityIdentifier ?? "")
+            return !wide || !inSidebar.contains($0.accessibilityIdentifier ?? "")
         }
         if keepPosition { rememberTools() }
         else { gridOrigins.removeAll(keepingCapacity:true) }
@@ -1279,101 +1348,9 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         }
         if !keepPosition { scroll.setContentOffset(CGPoint(x:0,y:-scroll.contentInset.top),animated:false) }
     }
-    private func nearestTab(to x:CGFloat) -> Int {
-        tabButtons.indices.min { abs(tabButtons[$0].center.x-x) < abs(tabButtons[$1].center.x-x) } ?? page.rawValue
-    }
-
-    @objc private func scrubTabs(_ pan:UIPanGestureRecognizer) {
-        guard let first = tabButtons.first, first.bounds.width > 0 else { return }
-        let width = first.bounds.width
-        let speed = pan.velocity(in:tabs).x
-        let translation = pan.translation(in:tabs).x
-        if pan.state == .began {
-            stopLens()
-            closestTab = page.rawValue
-            // Preserve a grab away from the centre of the moving lens.
-            let start = pan.location(in:tabs).x - translation
-            let center = first.center.x + selection.transform.tx
-            dragAnchor = abs(start-center) <= width/2 ? center-start : 0
-            previousSample = nil
-        }
-        let x = min(max(pan.location(in:tabs).x + dragAnchor,width/2),tabs.bounds.width-width/2)
-        let now = CACurrentMediaTime()
-        previousSample = (now,speed)
-        switch pan.state {
-        case .began, .changed:
-            let nearest = nearestTab(to:x)
-            if nearest != closestTab && abs(x-tabButtons[closestTab].center.x) > width*0.55 {
-                closestTab = nearest
-            }
-            moveLens(to:x-first.center.x)
-        case .ended:
-            let momentum = max(-width*0.3,min(width*0.3,speed*0.045))
-            let next = Page.allCases[nearestTab(to:x+momentum)]
-            releaseSpeed = speed
-            if page == next { updateSelection(animate:true) }
-            else { select(next) }
-        case .cancelled, .failed:
-            releaseSpeed = 0
-            updateSelection(animate:true)
-        default: break
-        }
-    }
-
-    // The glass and mask move together. The enlarged glyphs stay registered
-    // with the base icons throughout a tap, a drag and its settling spring.
-    private func moveLens(to offset:CGFloat) {
-        lensOffset = offset
-        let t = CGAffineTransform(translationX:offset,y:0)
-        selection.transform = t
-        opticalOverlay.transform = t
-        lensGlyphs.transform = t.inverted()
-        rimGlyphs.transform = t.inverted()
-    }
-    private func stopLens() {
-        guard let animator = selectionAnimator else { return }
-        let lo = min(lensStartOffset, lensTargetOffset)
-        let hi = max(lensStartOffset, lensTargetOffset)
-        let interpolated = lensStartOffset + (lensTargetOffset - lensStartOffset) * animator.fractionComplete
-        let rawTx = animator.fractionComplete > 0.001 ? selection.layer.presentation()?.affineTransform().tx : nil
-        let visible = rawTx.map { min(hi, max(lo, $0)) } ?? interpolated
-        animator.stopAnimation(true)
-        selectionAnimator = nil
-        moveLens(to:visible)
-    }
-    private func updateSelection(animate:Bool,onSettle:(() -> Void)? = nil) {
-        stopLens()
-        let speed = releaseSpeed
-        releaseSpeed = 0
-        let dot = DotMark.image
-        for (index,button) in tabButtons.enumerated() {
-            if index == Page.bot.rawValue {
-                button.setImage(dot,for:.normal)
-                button.accessibilityValue = BotProfile.current.name
-                (lensGlyphs.arrangedSubviews[index] as? UIImageView)?.image = dot
-                (rimGlyphs.arrangedSubviews[index] as? UIImageView)?.image = dot
-            }
-            button.tintColor = TideTheme.glyph.color
-            if index == page.rawValue { button.accessibilityTraits.insert(.selected) }
-            else { button.accessibilityTraits.remove(.selected) }
-        }
-        let target = tabButtons[page.rawValue].center.x - tabButtons[0].center.x
-        let delta = target - lensOffset
-        guard animate, abs(delta) > 0.5, !UIAccessibility.isReduceMotionEnabled,
-              tabs.superview?.isHidden == false else { moveLens(to:target); onSettle?(); return }
-        lensStartOffset = lensOffset
-        lensTargetOffset = target
-        let velocity = min(8,max(0,speed/delta))
-        let timing = UISpringTimingParameters(dampingRatio:0.93,initialVelocity:CGVector(dx:velocity,dy:0))
-        let animator = UIViewPropertyAnimator(duration:TideTheme.lensSettle,timingParameters:timing)
-        animator.addAnimations { [weak self] in self?.moveLens(to:target) }
-        animator.addCompletion { [weak self, weak animator] position in
-            guard let self, let animator, selectionAnimator === animator else { return }
-            selectionAnimator = nil
-            if position == .end { onSettle?() }
-        }
-        selectionAnimator = animator
-        animator.startAnimation()
+    private func updateSelection(animate:Bool) {
+        ribbon.setValue(BotProfile.current.name,at:Page.bot.rawValue)
+        ribbon.select(page.rawValue,animated:animate)
     }
 
     private func refreshFiles() {
@@ -1405,40 +1382,87 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         }
     }
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        if let pan = gesture as? UIPanGestureRecognizer, pan.view === tabs {
-            let velocity = pan.velocity(in:tabs)
-            return abs(velocity.x) > abs(velocity.y)
-        }
         if gesture is UITapGestureRecognizer { return editingDraft }
         if expanded || (pad != nil && pad?.isCollapsed == false) { return false }
         guard let pan = gesture as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in:view)
-        guard detail == nil, conversation == nil, presentedViewController == nil,
-              !children.contains(where: { $0 !== bot || !$0.children.isEmpty }) else { return false }
-        if page == .bot, let bot, pan.location(in:view).x - pan.translation(in:view).x > 26,
-           bot.table.indexPathForRow(at:pan.location(in:bot.table)) != nil { return false }
-        return drawer.isHidden && velocity.x > abs(velocity.y) * 1.3 &&
-            pan.location(in:view).y < footer.frame.minY
+        guard detail == nil, presentedViewController == nil, drawer.isHidden,
+              children.allSatisfy({ child in
+                  child === bot || child === conversation || child === projects || child === projectRoom || child === errandRoom
+                      || resting.values.contains { $0 === child }
+              }),
+              velocity.x > abs(velocity.y) * 1.3,
+              pan.location(in:view).y - pan.translation(in:view).y < footer.frame.minY else { return false }
+        return activeRoom?.allowsDrawerPan(pan) ?? true
+    }
+    func gestureRecognizer(_ gesture:UIGestureRecognizer, shouldBeRequiredToFailBy other:UIGestureRecognizer) -> Bool {
+        guard gesture.view === view, gesture is UIPanGestureRecognizer, other is UIPanGestureRecognizer,
+              let table = activeRoom?.table else { return false }
+        return other.view === table || other.view is TurnCell || NativeWorkspace.rests(other.view,in:table)
     }
     @objc private func revealDrawer(_ pan:UIPanGestureRecognizer) {
+        if inProject {
+            pages.drive(pan,in:view) { [weak self] in self?.closeLevel() }
+            return
+        }
         if pan.state == .began { prepareDrawer() }
         drawer.drive(pan)
     }
 
     private func performDockAction() {
-        if speech.active { speech.stop(); return }
         let text = dock.textView.text ?? ""
+        guard dock.photoGuide.check(files, in: dock) else { return }
         if !files.isEmpty || !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { TouchFeedback.shared.play(.send); open(.draft(text)); return }
         if editingDraft { closeEditor(); return }
         compose()
-        speechPrefix = text.isEmpty ? "" : text + " "
-        Task { await speech.start() }
+    }
+    /// Said from the computer that is being watched, with no conversation open: it begins one. What is being written here stays.
+    func tell(_ text:String) async -> Bool {
+        guard files.isEmpty, presentedViewController == nil, !text.isEmpty else { return false }
+        open(.draft(text))
+        return true
+    }
+    /// Someone's StarMesh card was opened from outside. It is shown, never trusted by itself.
+    func meet(_ person:MeshPersonID) {
+        let go = { [weak self] in self?.meshPage = .person(person); self?.open(.starmesh) }
+        if presentedViewController != nil { dismiss(animated:false,completion:go) } else { go() }
+    }
+    /// A widget, a control or another app points here.
+    func follow(_ link:DeskLink) {
+        let go = { [weak self] in
+            guard let self else { return }
+            switch link {
+            case .health: openHealth()
+            case .chat: open(.newChat)
+            case .voice: startVoice()
+            case .crew: open(.agents)
+            case .projects: if page != .projects { open(.projects) }
+            case .thread(let id): open(.thread(id.uuidString))
+            case .mesh(let chat): meshPage = chat.map { .talk($0) }; open(.starmesh)
+            }
+        }
+        // A sheet that is still open would swallow the new page.
+        if presentedViewController != nil, link != .health { dismiss(animated:false,completion:go) } else { go() }
+    }
+    /// Voice conversations belong to Dot, so the call opens there.
+    func startVoice() {
+        select(.bot)
+        guard let bot else { return }
+        Task { [weak self,weak bot] in
+            await bot?.requestTask?.value
+            guard let self, let bot, page == .bot, presentedViewController == nil else { return }
+            bot.startConversation()
+        }
     }
     private func compose(seed: String = "") {
         if page != .chat { select(.chat) }
         if dock.textView.text.isEmpty { dock.textView.text = seed }
         setEditing(true)
         dock.textView.becomeFirstResponder()
+    }
+    private func take(_ prompt:String) {
+        compose()
+        dock.place(prompt)
     }
     @objc private func closeEditor() {
         speech.stop()
@@ -1449,32 +1473,37 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         guard editingDraft != editing else { return }
         view.layoutIfNeeded()
         editingDraft = editing
-        footerWidth.constant = -2 * (editing ? workspaceSpacing.composer : workspaceSpacing.grid)
+        footerWidth.constant = -2 * (editing ? workspaceSpacing.composer : workspaceSpacing.dock)
         TouchFeedback.shared.play(editing ? .expand : .retract)
         dock.animateExpansion(in:view,expanding:editing) {
             self.refreshDock()
             self.updateGreeting()
         }
     }
-    private func refreshDock() {
-        dock.update(editing:editingDraft, recording:speech.active)
-        updateStarterVisibility()
+    func refreshDock() {
+        // A draft with files needs its shelf, editor and Send. The capsule has
+        // room for one line only, so it opens as soon as something is attached.
+        dock.update(editing:editingDraft || !files.isEmpty, recording:false)
         let followKeyboard = editingDraft || toolSearch.isFirstResponder || activeRoom?.dock.textView.isFirstResponder == true
         if followKeyboard != keyboardDock.isActive {
             if followKeyboard { restingDock.isActive = false; keyboardDock.isActive = true }
             else { keyboardDock.isActive = false; restingDock.isActive = true }
         }
         let typing = activeRoom?.dock.textView.isFirstResponder == true
-        navHeight.isActive = !editingDraft && !typing && !expanded && onNativeTab == nil
-        tabs.superview?.isHidden = !navHeight.isActive
-        let gap = navHeight.isActive ? navHeight.constant + footer.spacing : (typing ? 10 : 0)
+        navHeight.isActive = !editingDraft && !typing && !wide && onNativeTab == nil
+        ribbon.isHidden = !navHeight.isActive
+        // Both Chat and Dot inherit the footer's keyboard clearance.
+        let gap = navHeight.isActive ? navHeight.constant + footer.spacing : 0
         for constraint in embeddedBottom.values { constraint.constant = -gap }
         updateLead()
-        modes.isHidden = !expanded || page != .chat || conversation != nil || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        modes.isHidden = !wide || page != .chat || conversation != nil || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         modes.selectedSegmentIndex = dock.workMode ? 1 : 0
-        lead.accessibilityLabel = L10n.string(editingDraft ? "Back" : "Conversations", table: .common)
+        lead.accessibilityLabel = L10n.string(editingDraft || inProject ? "Back" : opensColumn ? "Show sidebar" : "Conversations", table: .common)
+        let symbol = editingDraft ? "chevron.down" : inProject ? "chevron.backward" : opensColumn ? "sidebar.leading" : "line.3.horizontal"
         if var configuration = lead.configuration {
-            configuration.image = glyph(editingDraft ? "chevron.down" : "line.3.horizontal")
+            if symbol != leadSymbol, !UIAccessibility.isReduceMotionEnabled { TideMotion.crossfade([lead]) }
+            leadSymbol = symbol
+            configuration.image = glyph(symbol)
             configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize:19,weight:.medium)
             lead.configuration = configuration
         }
@@ -1482,10 +1511,13 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     @objc private func searchFocusChanged() {
         refreshDock()
     }
+    func textViewDidBeginEditing(_ textView: UITextView) {
+        if textView === dock.textView { setEditing(true) }
+    }
     func textViewDidChange(_ textView: UITextView) {
         speech.stop()
         refreshDock()
-        dock.suggest(in:nil)
+        dock.suggest(in:nil,past:bot?.temporary == true ? nil : bot?.archive?.threads)
         updateGreeting()
     }
     private func updateGreeting() {
@@ -1499,7 +1531,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     func textView(_ textView: UITextView, shouldChangeTextIn range:NSRange, replacementText text:String) -> Bool {
         (textView.text as NSString).length - range.length + (text as NSString).length <= 16000
     }
-    private func openLibrary(_ destination:WorkspaceDestination) {
+    func openLibrary(_ destination:WorkspaceDestination) {
         cancelLibrary()
         let column = pad?.sidebar ?? sidebar
         previousSelection = column?.selection
@@ -1537,7 +1569,7 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
             } catch { if !Task.isCancelled { media.error(NativeWorkspace.readableError(error)) } }
         }
     }
-    private func open(_ destination: WorkspaceDestination) {
+    func open(_ destination: WorkspaceDestination) {
         speech.stop()
         cancelLibrary()
         if case .draft = destination {} else { dock.textView.resignFirstResponder() }
@@ -1552,7 +1584,11 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
         media.invalidatePending()
         switch destination {
         case .files where HybridRuntime.requiresDevice: openLibrary(destination); return
-        case .projects,.scheduled: openLibrary(destination); return
+        case .projects:
+            if page == .projects { if detail != nil { popDetail() } else { stepOut() } } else { activateTab(Page.projects.rawValue) }
+            return
+        case .scheduled: openLibrary(destination); return
+        case .prompts: showPrompts { [weak self] in self?.take($0) }; return
         default: break
         }
         suspendBotForDetail()
@@ -1568,24 +1604,27 @@ final class HomeController: UIViewController, UITextViewDelegate, UIGestureRecog
     }
     private func showDetail(_ destination:WorkspaceDestination) {
         switch destination {
+        case .settings:
+            // On an unfolded phone keep the whole settings stack on the
+            // action rail. A sidebar launch must keep its close button too.
+            fromColumn = false
+            guard onNativeTab != nil, DuoActionRail.layout(in:self) != nil else {
+                showSettings()
+                return
+            }
         case .studio: display(DotStudioController(formatsMarkdown: workspace.formatsMarkdown),for:destination); return
         case .character: display(BotProfileController(),for:destination); return
+        case .starmesh:
+            let room = StarMeshController(meshPage)
+            meshPage = nil
+            room.leave = { [weak self] in self?.popDetail() }
+            display(room,for:destination)
+            return
         default: break
         }
-        workspace.modalPresentationStyle = .fullScreen
-        workspace.transitioningDelegate = TideMotion.shared
         display(workspace,for:destination)
         workspace.draftFiles = []; workspace.draftEffort = nil
         workspace.open(destination)
-    }
-}
-
-private final class LensBand:UIView {
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        layer.mask?.frame = bounds
-        CATransaction.commit()
     }
 }
 
@@ -1614,7 +1653,8 @@ private final class DotWorkingBadge: UIVisualEffectView {
     private let lights = (0..<3).map { _ in UIView() }
 
     init() {
-        super.init(effect:glassMaterial())
+        super.init(effect:nil)
+        backgroundColor = TideTheme.floating.color
         isHidden = true
         isUserInteractionEnabled = false
         clipsToBounds = true

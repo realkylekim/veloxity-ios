@@ -1,16 +1,15 @@
 import Foundation
 import NaturalLanguage
 
-/// One ephemeral snapshot per inference attempt. No cached identity or chat history.
-/// Values are supplied by the runtime, never parsed from a user message.
+/// Minimal, ephemeral context builder for a single inference turn.
+/// Only includes Dot identity, brief personality trait, current date/time,
+/// essential boundaries, and on-demand relevant memories—never conversational
+/// coaching, examples, formatting lectures, or numeric trait expansions.
 enum DotContext {
-    enum Section:String, Codable, CaseIterable {
-        case identity, personality, temporal, user, relationship, memory, environment, skill, agent, conversation
-    }
-    enum Route:Equatable {
+    enum Route: Equatable {
         case apple, local, provider, cloud
-        var privateInference:Bool { self == .apple || self == .local }
-        var label:String {
+        var privateInference: Bool { self == .apple || self == .local }
+        var label: String {
             switch self {
             case .apple: "Apple Foundation Models"
             case .local: "llama.cpp"
@@ -18,397 +17,232 @@ enum DotContext {
             case .cloud: "Xythera Cloud"
             }
         }
-        @MainActor static var device:Self { LocalModel.enabled ? .local : .apple }
+        @MainActor static var device: Self { LocalModel.enabled ? .local : .apple }
     }
-    struct Block {
-        let section:Section
-        let source:String
-        let priority:Int
-        let data:[String:String]
-        var line:String {
-            let string = (try? JSONSerialization.data(withJSONObject:data,options:[.sortedKeys,.withoutEscapingSlashes]))
-                .map { String(decoding:$0,as:UTF8.self) } ?? "{}"
-            return section.rawValue + ".v1 " + string.replacingOccurrences(of:"<",with:"\\u003c")
-                .replacingOccurrences(of:">",with:"\\u003e").replacingOccurrences(of:"[INST]",with:"\\u005bINST]")
-                .replacingOccurrences(of:"[/INST]",with:"\\u005b/INST]")
-        }
-    }
+
     struct Result {
-        let instructions:String
-        let included:[Block]
-        let omitted:[String]
-        let estimate:Int
-        let tier:ModelTier
-        let sampling:SamplingProfile
-        let analysis:ConversationalTurnAnalyzer.Analysis
-        let dialogueHistory:[String]
+        let instructions: String
+        let turns: [LocalTurn]
+        var dialogueHistory: [String] {
+            turns.map { ($0.role == "user" ? "User: " : "Assistant: ") + $0.inferenceText }
+        }
+        let estimate: Int
+        /// Memories stand in the instructions.
+        var remembers = false
     }
-    static let policy = """
-    You are the user's personal Dot in Xythera. Respond naturally, thoughtfully, and in character without reciting rules or metadata.
-    """
-    // Estimates guide packing only. The serving tokenizer has final authority.
-    static func tokens(_ string:String) -> Int {
+
+    static func tokens(_ string: String) -> Int {
         let latin = string.utf8.reduce(0) { $0 + ($1 < 128 ? 1 : 0) }
-        return (latin + 2)/3 + (string.utf8.count - latin + 1)/2
-    }
-    static func clock(_ now:Date,zone:TimeZone,previous:Date?) -> [String:String] {
-        var calendar = Calendar(identifier:.gregorian)
-        calendar.timeZone = zone
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = zone
-        var fields = ["now":formatter.string(from:now),"zone":zone.identifier,
-                      "weekday":calendar.weekdaySymbols[calendar.component(.weekday,from:now)-1]]
-        if let previous, previous <= now {
-            fields["lastContact"] = formatter.string(from:previous)
-            fields["secondsSince"] = String(Int(now.timeIntervalSince(previous)))
-            fields["calendarDaysSince"] = String(calendar.dateComponents([.day],from:calendar.startOfDay(for:previous),
-                                                                           to:calendar.startOfDay(for:now)).day ?? 0)
-        }
-        if let yesterday = calendar.date(byAdding:.day,value:-1,to:calendar.startOfDay(for:now)) {
-            fields["yesterday"] = String(formatter.string(from:yesterday).prefix(10))
-        }
-        var iso = Calendar(identifier:.iso8601)
-        iso.timeZone = zone
-        if let start = iso.dateInterval(of:.weekOfYear,for:now)?.start,
-           let last = iso.date(byAdding:.day,value:-7,to:start) {
-            fields["previousISOWeekStart"] = String(formatter.string(from:last).prefix(10))
-        }
-        // A time zone alone doesn't establish hemisphere or a local climate.
-        return fields
+        return (latin + 2) / 3 + (string.utf8.count - latin + 1) / 2
     }
 
-    // Suppress control tokens in untrusted content *before* the GGUF template
-    // adds its own delimiters. Keep the transcript and user-visible text intact.
-    static func literal(_ s:String) -> String {
-        s.replacingOccurrences(of:"<|",with:"<\u{200B}|")
-            .replacingOccurrences(of:"[INST]",with:"[\u{200B}INST]")
-            .replacingOccurrences(of:"[/INST]",with:"[\u{200B}/INST]")
-            .replacingOccurrences(of:"</s>",with:"<\u{200B}/s>")
-            .replacingOccurrences(of:"<start_of_turn>",with:"<\u{200B}start_of_turn>")
-            .replacingOccurrences(of:"<end_of_turn>",with:"<\u{200B}end_of_turn>")
+    /// Suppress control tokens in untrusted text before the GGUF chat template adds its delimiters.
+    static func literal(_ s: String) -> String {
+        s.replacingOccurrences(of: "<|", with: "<\u{200B}|")
+            .replacingOccurrences(of: "[INST]", with: "[\u{200B}INST]")
+            .replacingOccurrences(of: "[/INST]", with: "[\u{200B}/INST]")
+            .replacingOccurrences(of: "</s>", with: "<\u{200B}/s>")
+            .replacingOccurrences(of: "<start_of_turn>", with: "<\u{200B}start_of_turn>")
+            .replacingOccurrences(of: "<end_of_turn>", with: "<\u{200B}end_of_turn>")
     }
 
-    static func terms(_ query:String) -> Set<String> {
-        let tokenizer = NLTokenizer(unit:.word)
-        let part = String(query.lowercased().prefix(768))
-        tokenizer.string = part
-        var result = Set<String>()
-        tokenizer.enumerateTokens(in:part.startIndex..<part.endIndex) { range,_ in
-            let term = String(part[range])
-            if term.utf8.count >= 3 { result.insert(term) }
-            return result.count < 32
+    private static let controlTokenRegex = try! NSRegularExpression(
+        pattern: #"(?is)<(?:think|thought)\b[^>]*>.*?(?:</(?:think|thought)>|\z)|<(?:\||/?)(?:im_start|im_end|end_of_turn|start_of_turn|eot_id|endoftext)[^>]*>"#
+    )
+
+    /// Strips raw model protocol/reasoning control tokens only. Never rewrites prose.
+    static func stripControlTokens(_ raw: String) -> String {
+        let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+        return controlTokenRegex
+            .stringByReplacingMatches(in: raw, range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func isGreeting(_ query: String) -> Bool {
+        guard query.utf8.count <= 96 else { return false }
+        let trim = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)
+        switch query.trimmingCharacters(in: trim).lowercased() {
+        case "hello", "hello there", "hi", "hi there", "hey", "hey there", "morning",
+             "good morning", "good afternoon", "good evening", "你好", "您好", "嗨", "哈囉", "早安", "午安", "晚安":
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Some models answer a greeting with a writing exercise. Hold a possible
+    /// heading until completion so neither the bubble nor speech reads it out.
+    /// Only select the model's own first reply when both headings are present.
+    static func reply(_ raw: String, to query: String, final: Bool = true) -> String {
+        let text = stripControlTokens(raw)
+        guard isGreeting(query) else { return text }
+        let candidate = text.drop(while: { $0.isWhitespace || "#*>_-".contains($0) })
+        let prefix = candidate.prefix(7).lowercased()
+        if !final {
+            return "version".hasPrefix(prefix) || "<think>".hasPrefix(prefix) || "<thought>".hasPrefix(prefix) ? "" : text
+        }
+        guard prefix == "version",
+              let start = candidate.range(of: #"(?i)^version\h+1(?=[:：\s*_-])"#, options: .regularExpression),
+              let end = candidate.range(of: #"(?i)\bversion\h+2(?=[:：\s*_-]|$)"#, options: .regularExpression) else {
+            return text
+        }
+        let decoration = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "#*>_–—-:："))
+        let first = candidate[start.upperBound..<end.lowerBound].trimmingCharacters(in: decoration)
+        if let quote = first.range(of: #"["“「]([^"”」]+)["”」]"#, options: .regularExpression) {
+            return first[quote].dropFirst().dropLast().trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        // A separate heading can precede an unquoted reply.
+        let body = first.split(whereSeparator: \.isNewline).last?.trimmingCharacters(in: decoration)
+        return body.flatMap { $0.isEmpty ? nil : $0 } ?? text
+    }
+
+    /// Repair only the inference copy. Keep archived messages and explicitly
+    /// requested comparisons intact, even in a thread with a malformed greeting.
+    static func dialogueTurns(_ turns: [LocalTurn]) -> [LocalTurn] {
+        var result = turns
+        for i in turns.indices.dropFirst() where turns[i].role == "assistant" && turns[i-1].role == "user" {
+            let query = turns[i-1].inferenceText
+            guard isGreeting(query) else { continue }
+            result[i].content = reply(turns[i].content, to: query)
         }
         return result
     }
 
-    static func pack(_ blocks:[Block],budget:Int) -> Result {
-        var text = policy, seen = Set<String>(), included:[Block] = [], omitted:[String] = []
-        for block in blocks.sorted(by:{ $0.priority > $1.priority }) where !block.data.isEmpty {
-            let line = block.line
-            guard seen.insert(line).inserted else { continue }
-            if block.priority >= 95 || tokens(text) + tokens(line) + 1 <= budget {
-                text += "\n" + line
-                included.append(block)
-            } else { omitted.append(block.source) }
+    private static let stopWords: Set<String> = [
+        "the", "and", "for", "are", "but", "not", "you", "all", "can", "was", "one", "our", "day",
+        "get", "has", "how", "its", "new", "now", "see", "who", "did", "let", "say", "too", "use",
+        "this", "that", "with", "have", "from", "they", "will", "what", "been", "when", "make",
+        "like", "time", "just", "know", "take", "your", "good", "some", "them", "than", "then",
+        "look", "only", "come", "think", "also", "back", "well", "want", "give", "very", "here",
+        "there", "where", "about", "would", "should", "really", "today", "hello", "hey", "yeah",
+        "okay", "sure", "fine", "thanks", "please",
+        "的", "了", "在", "是", "我", "你", "他", "她", "它", "們", "和", "就", "都", "會", "可以",
+        "這個", "那個", "什麼", "怎麼", "為什麼", "今天", "現在", "好嗎", "嗎", "呢", "吧", "啊", "嗯", "好的", "謝謝"
+    ]
+
+    /// Lightweight topic keyword extraction used strictly for on-demand memory relevance matching.
+    static func extractKeywords(_ text: String) -> Set<String> {
+        let tokenizer = NLTokenizer(unit: .word)
+        let clipped = String(text.lowercased().prefix(512))
+        tokenizer.string = clipped
+        var keywords = Set<String>()
+        tokenizer.enumerateTokens(in: clipped.startIndex..<clipped.endIndex) { range, _ in
+            let token = String(clipped[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !token.isEmpty else { return true }
+            let isCJK = token.unicodeScalars.contains {
+                (0x4E00...0x9FFF).contains($0.value) || (0x3040...0x30FF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value)
+            }
+            if token.utf8.count >= (isCJK ? 3 : 4) && !stopWords.contains(token) {
+                keywords.insert(token)
+            }
+            return keywords.count < 20
         }
-        let analysis = ConversationalTurnAnalyzer.analyze(query:"",historyTurns:[],voice:false)
-        let sampling = SamplingProfile.resolve(tier:.cloud,mode:"chat",effort:"auto",voice:false)
-        return Result(instructions:text,included:included,omitted:omitted,estimate:tokens(text),
-                      tier:.cloud,sampling:sampling,analysis:analysis,dialogueHistory:[])
+        return keywords
     }
 
-    @MainActor static func compile(route:Route, query:String, thread:LocalThread?, rules:String,
-        profile:BotProfile = .current, selected:StudioDot? = nil, deviceOwner:Bool,
-        reason:String, voice:Bool = false, effort:String = "auto", pendingCount:Int? = nil, hasImages:Bool = false,
-        voiceTurns:[LocalTurn]? = nil, now:Date = Date(), zone:TimeZone = .autoupdatingCurrent,
-        language:String = AppLocalePreferences.shared.effectiveAIConversationLanguage) -> Result {
-        let model = route == .local ? LocalModel.selected : nil
-        let customModel = route == .provider ? CustomProvider.selected : nil
-        let tier = ModelTier.classify(route:route,modelName:model?.name ?? customModel,contextLength:model?.context)
-        let constrained = ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState != .nominal
-        let capacity = min(constrained && route == .local ? 2048 : 4096,model?.context ?? 4096)
-        let budget = min(tier.systemTokenBudget, route.privateInference ? max(240,min(capacity/3,capacity-tokens(query)-640)) : 1650)
+    static func timestamp(_ now: Date, zone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return "\(formatter.string(from: now)) (\(zone.identifier))"
+    }
 
-        let rawHistory = voiceTurns ?? (selected == nil ? (thread?.turns ?? []).dropLast(voice ? 0 : 1) : [])
-        let history = Array(rawHistory.suffix(48)).filter {
-            $0.failed != true && !$0.content.isEmpty && (route.privateInference || ($0.deviceOnly != true && $0.replyTo?.local != true))
+    @MainActor
+    static func compile(
+        route: Route,
+        query: String,
+        thread: LocalThread?,
+        profile: BotProfile = .current,
+        selected: StudioDot? = nil,
+        deviceOwner: Bool,
+        voiceTurns: [LocalTurn]? = nil,
+        includeIdentity: Bool = true,
+        now: Date = Date(),
+        zone: TimeZone = .autoupdatingCurrent
+    ) -> Result {
+        // Explicit voice history contains completed exchanges. A thread already
+        // contains the pending user message, submitted separately by every runtime.
+        let prior = voiceTurns ?? (selected == nil ? Array((thread?.turns ?? []).dropLast()) : [])
+        let visible = prior.filter { turn in
+            turn.dialogueVersion == 1 && (turn.role == "user" || turn.role == "assistant")
+                && turn.plugin == nil && turn.failed != true && turn.delivery?.cancelled != true
+                && !turn.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                // Device-only means: not for Veloxity's cloud. The person's own services share this history.
+                && (route != .cloud || (turn.deviceOnly != true && turn.replyTo?.local != true))
         }
-        let analysis = ConversationalTurnAnalyzer.analyze(query:query,historyTurns:history,voice:voice,now:now)
+        let history = dialogueTurns(Array(visible.suffix(route == .cloud ? 24 : 12).drop(while: { $0.role == "assistant" })))
 
-        var blocks:[Block] = []
-        func add(_ section:Section,_ source:String,_ priority:Int,_ fields:[String:String]) {
-            let clean = fields.filter { !$0.value.isEmpty }
-            if !clean.isEmpty { blocks.append(.init(section:section,source:source,priority:priority,data:clean)) }
+        // Clean baseline mode (no system prompt at all) for raw model verification.
+        guard includeIdentity else {
+            return Result(instructions: "", turns: history, estimate: 0)
         }
-        let rawName = selected?.name ?? profile.name
-        let safeName = literal(String(rawName.replacingOccurrences(of:"\n",with:" ").prefix(64)))
-        let agent = selected?.id ?? profile.character.rawValue
-        var identity = ["name":safeName]
-        if selected == nil,let created = profile.createdAt { identity["created"] = created.ISO8601Format() }
-        add(.identity,"dot.profile",100,identity)
-        let style = selected == nil ? profile.personality : nil
-        let raw = selected == nil ? profile.dna : selected?.dna
-        let dna = DotGenome(raw)
-        let signature = VoiceDNA(identity:agent,personality:style,genome:dna)
-        var traits = ["tone":style?.tone.rawValue ?? "", "voice":signature.pair == 0 ? "Maple" : "Cedar",
-                      "pace":String(format:"%.2f",signature.rate),
-                      "pause":String(format:"%.2f",signature.pause),"emphasis":String(format:"%.2f",signature.emphasis)]
-        if let style {
-            traits["detail"] = String(style.detail)
-            traits["expression"] = String(style.expressivity)
-        }
-        if let dna {
-            for (i,key) in DotGenome.keys.enumerated() { traits[key] = String(dna[i]) }
-            add(.personality,"dna.behavior",87,["preferences":dna.guidance(explicitStyle:style != nil)])
-        }
-        if let role = selected?.personality { traits["character"] = String(role.prefix(220)) }
-        add(.personality,"dot.personality",98,traits)
-        let last = history.compactMap(\.at).max().map { Date(timeIntervalSince1970:Double($0)/1000) }
-        add(.temporal,"clock",99,clock(now,zone:zone,previous:last))
-        var tools = [String]()
-        if route == .apple && !voice { tools.append("arithmetic") }
-        #if !targetEnvironment(simulator)
-        if #available(iOS 27,*),route == .apple,hasImages { tools += ["OCR","barcode"] }
-        #endif
-        let modelLabel = model?.name ?? (route == .cloud && !hasImages ? "reason-1" : route.label)
-        add(.environment,"model.route",97,["runtime":route.label,"model":modelLabel,
-            "network":HybridRuntime.offline ? "offline" : "network path available",
-            "tools":tools.isEmpty ? "none declared" : tools.joined(separator:",")])
-        add(.agent,"runtime",96,["wake":reason,"mode":voice ? "speech" : "chat"])
-        add(.user,"locale",89,["preferredLanguage":language])
 
+        var lines = [String]()
+
+        // 1. Minimal identity: name only (+ brief custom Studio Dot description if present).
+        let rawName = (selected?.name ?? profile.name)
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeName = literal(String((rawName.isEmpty ? "Dot" : rawName).prefix(48)))
+        lines.append("You are \(safeName).")
+
+        // 2. Concise personality trait ONLY (no numeric DNA expansion, no speaking-coach paragraphs).
+        // Studio descriptions are free-form task configuration. Only a known
+        // tone can be shared with conversational inference.
+        let tone = selected.map { DotPersonality.Tone(rawValue: $0.personality ?? "") } ?? profile.personality?.tone
+        if let tone, tone != .balanced {
+            lines.append("Personality: \(tone.rawValue).")
+        }
+
+        // Preserve system priority. Device-only dynamic facts come after the
+        // stable policy so minute changes do not invalidate identity or boundaries.
+        let clock = "Current time: \(timestamp(now, zone: zone))."
+        if route != .local { lines.append(clock) }
+
+        // 4. Essential privacy boundaries & genuinely relevant memories (only when query keywords match).
+        let queryKeywords = extractKeywords(query)
+        // A service of the person's own hears of memories only when they allowed exactly that.
+        let mayRemember = route.privateInference || (route == .provider && AIHub.shared.allows(.memories, for: .companion, dot: CustomProvider.dot(selected?.id ?? PersonalSettings.main)))
         var boundaries = [String]()
-        var relevantMemories = [String]()
-        var loadedCompanion:CompanionProfile?
-        var resolvedSkill:CompanionSkill?
+        var memories = [String]()
 
         if let selected {
-            let goal = String((selected.goal ?? "").prefix(200)).trimmingCharacters(in:.whitespacesAndNewlines)
-            add(.agent,"dot.goal",88,["goal":goal])
-            if !goal.isEmpty && analysis.shouldInjectMemory {
-                relevantMemories.append("Active goal: \(goal)")
-            }
-            if route.privateInference,selected.tools?.contains("memory") == true {
-                let topNote = String((selected.memory ?? "").prefix(220)).trimmingCharacters(in:.whitespacesAndNewlines)
-                add(.memory,"dot.notes",78,["note":topNote])
-                if !topNote.isEmpty && analysis.shouldInjectMemory { relevantMemories.append(topNote) }
-                for note in (selected.memories ?? []).suffix(4) {
-                    add(.memory,"dot.recall",68,["note":String(note.text.prefix(180)),"at":note.createdAt ?? ""])
-                    if analysis.shouldInjectMemory {
-                        let noteTokens = ConversationalTurnAnalyzer.extractTopicKeywords(note.text)
-                        if !analysis.topicKeywords.isDisjoint(with:noteTokens) {
-                            relevantMemories.append(String(note.text.prefix(160)))
-                        }
-                    }
-                }
-            }
-            if analysis.shouldInjectMemory {
-                for item in DotJournalPipeline.shared.contextEntries(dotId:selected.id,query:query,limit:2,allowPrivate:route.privateInference) {
-                    add(.memory,"dot.journal."+item.kind.rawValue,66,["title":String(item.title.prefix(80)),"summary":String(item.summary.prefix(160)),"at":item.eventAt.ISO8601Format()])
-                    relevantMemories.append("\(item.title): \(String(item.summary.prefix(120)))")
-                }
+            // Only the explicit profile memory is authored by the owner.
+            // Studio "memories" and journal summaries are derived from model output.
+            if mayRemember, selected.tools?.contains("memory") == true,
+               let note = selected.memory, !queryKeywords.isDisjoint(with: extractKeywords(note)) {
+                memories.append(String(note.prefix(140)))
             }
         } else if deviceOwner {
             let scope = CompanionRuntime.primary
-            if route.privateInference, let p = try? CompanionProfile.load(scope), p.valid {
-                loadedCompanion = p
-                add(.relationship,"companion.profile",93,["role":p.role,"archetype":CompanionProfile.styles[p.archetype],
-                    "approach":CompanionProfile.modes[p.archetype],"custom":p.role == "custom" ? p.custom : ""])
-                let skill = CompanionSkill.resolve(p,query:query)
-                resolvedSkill = skill
-                add(.skill,"companion.registry",92,["enabled":p.skills.joined(separator:","),"active":skill?.rawValue ?? "",
-                    "strategy":skill?.strategy ?? ""])
-                if let recalled = try? CompanionJournal.context(scope,query:query,budget:1200,includeRecall:p.skills.contains("reflect"),dated:true) {
-                    for line in recalled.split(separator:"\n") {
-                        guard let fields = try? JSONDecoder().decode([String:String].self,from:Data(line.utf8)) else { continue }
-                        let kind = fields["kind"] ?? "entry"
-                        let text = fields["text"] ?? ""
-                        let boundary = kind == "boundary"
-                        add(boundary ? .relationship : .memory,"journal." + kind,boundary ? 94 : 81,fields)
-                        if boundary && !text.isEmpty {
+            if mayRemember, let companion = try? CompanionProfile.load(scope), companion.valid {
+                let includeRecall = companion.skills.contains("reflect") && !queryKeywords.isEmpty
+                if let recalled = try? CompanionJournal.context(scope, query: query, budget: 800, includeRecall: includeRecall, dated: false) {
+                    for line in recalled.split(separator: "\n") {
+                        guard let fields = try? JSONDecoder().decode([String: String].self, from: Data(line.utf8)),
+                              let text = fields["text"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+                              !text.isEmpty else { continue }
+                        if fields["kind"] == "boundary" {
                             boundaries.append(String(text.prefix(120)))
-                        } else if !text.isEmpty && analysis.shouldInjectMemory {
-                            let entryTokens = ConversationalTurnAnalyzer.extractTopicKeywords(text)
-                            if kind == "preference" || !analysis.topicKeywords.isDisjoint(with:entryTokens) {
-                                relevantMemories.append(String(text.prefix(140)))
-                            }
+                        } else if includeRecall, !queryKeywords.isDisjoint(with: extractKeywords(text)) {
+                            memories.append(String(text.prefix(140)))
                         }
                     }
                 }
             }
-            if analysis.shouldInjectMemory {
-                for item in DotJournalPipeline.shared.contextEntries(dotId:scope,query:query,limit:2,allowPrivate:route.privateInference) {
-                    add(.memory,"dot.journal."+item.kind.rawValue,72,["title":String(item.title.prefix(80)),"summary":String(item.summary.prefix(160)),"at":item.eventAt.ISO8601Format()])
-                    relevantMemories.append("\(item.title): \(String(item.summary.prefix(120)))")
-                }
-            }
-        }
-        if selected == nil {
-            let pending = pendingCount ?? thread?.pendingDot.count ?? 0
-            add(.conversation,"turns",85,["pending":String(pending),"recentTurns":String(history.count)])
-            // Only extract older thread excerpts when intent explicitly calls for past recall or substantive topical continuity
-            if analysis.shouldIncludeOlderExcerpts && !analysis.topicKeywords.isEmpty {
-                let older = history.dropLast(6).filter { turn in
-                    analysis.topicKeywords.contains { turn.content.localizedCaseInsensitiveContains(String($0)) }
-                }.suffix(2)
-                for turn in older {
-                    let excerpt = String(turn.content.prefix(120))
-                    add(.conversation,"thread.excerpt",42,["role":turn.role,"excerpt":excerpt,
-                        "at":turn.at.map { Date(timeIntervalSince1970:Double($0)/1000).ISO8601Format() } ?? ""])
-                    relevantMemories.append("Earlier (\(turn.role)): \(excerpt)")
-                }
-            }
-            for line in rules.split(separator:"\n").prefix(24) {
-                if line.hasPrefix("Personality preferences (numeric traits") { continue }
-                add(.user,"workspace.preferences",80,["preference":String(line.prefix(420))])
-            }
         }
 
-        let packedTelemetry = pack(blocks,budget:budget)
-        let naturalInstructions = NaturalConversationEngine.composeInstructions(.init(
-            route:route,
-            tier:tier,
-            dotName:safeName,
-            characterRole:selected?.personality,
-            style:style,
-            genome:dna,
-            companion:loadedCompanion,
-            companionSkill:resolvedSkill,
-            boundaries:boundaries,
-            relevantMemories:relevantMemories,
-            workspaceRules:rules,
-            query:query,
-            language:language,
-            voice:voice,
-            effort:effort,
-            now:now,
-            lastContact:last,
-            zone:zone,
-            analysis:analysis,
-            servingModelLabel:route == .apple ? "Apple Foundation Models" : modelLabel
-        ))
-        let sampling = SamplingProfile.resolve(
-            tier:tier,
-            mode:voice ? "voice" : "chat",
-            effort:effort,
-            voice:voice,
-            tone:style?.tone,
-            intent:analysis.intent
-        )
-        let dialogueHistory = NaturalConversationEngine.selectDialogueHistory(
-            turns:history,
-            tier:tier,
-            analysis:analysis,
-            includePrivate:route.privateInference
-        )
-
-        let result = Result(
-            instructions:naturalInstructions,
-            included:packedTelemetry.included,
-            omitted:packedTelemetry.omitted,
-            estimate:tokens(naturalInstructions),
-            tier:tier,
-            sampling:sampling,
-            analysis:analysis,
-            dialogueHistory:dialogueHistory
-        )
-        #if DEBUG
-        DotContextInspector.record(result)
-        #endif
-        return result
-    }
-}
-
-#if DEBUG
-/// Opt in from LLDB via DotContextInspector.enabled. No disk or OS log output.
-@MainActor enum DotContextInspector {
-    static var enabled = false { didSet { if !enabled { clear() } } }
-    private(set) static var last:DotContext.Result?
-    private(set) static var measuredInputTokens:Int?
-    private(set) static var submittedInstructions:String?
-    static func measured(_ submitted:String, tokens:Int, actual:String? = nil) {
-        guard enabled, let last, submitted.hasPrefix(last.instructions), tokens > 0 else { return }
-        measuredInputTokens = tokens
-        submittedInstructions = actual ?? submitted
-    }
-    private static func clear() {
-        last = nil
-        submittedInstructions = nil
-        measuredInputTokens = nil
-    }
-    private static var expiry:Task<Void,Never>?
-    static func record(_ result:DotContext.Result) {
-        guard enabled else { return }
-        clear()
-        last = result
-        expiry?.cancel()
-        expiry = Task {
-            do { try await Task.sleep(for:.seconds(60)) } catch { return }
-            clear()
+        if !boundaries.isEmpty {
+            lines.append("Boundaries: \(boundaries.prefix(3).map(literal).joined(separator: "; ")).")
         }
-    }
-}
-#endif
+        if route == .local { lines.append(clock) }
+        if !memories.isEmpty {
+            lines.append("Memory: \(memories.prefix(3).map(literal).joined(separator: " | "))")
+        }
 
-/// One model response only. Never compare against a previous turn or user input.
-/// A snapshot can end halfway through the second copy of an entire paragraph.
-/// Hold just that ambiguous suffix until it diverges or the response ends.
-enum DotOutput {
-    private static let controlLeakRegex = try! NSRegularExpression(
-        pattern: #"(?is)<(?:think|thought)\b[^>]*>.*?(?:</(?:think|thought)>|\z)|<(?:\||/?)(?:im_start|im_end|end_of_turn|start_of_turn|eot_id)[^>]*>"#
-    )
-    private static let schemaLineRegex = try! NSRegularExpression(
-        pattern: #"(?im)^(?:identity|personality|temporal|user|relationship|memory|environment|skill|agent|conversation)\.v1\s+\{.*\}\s*(?:\n|$)"#
-    )
-    private static let breaks = try! NSRegularExpression(pattern:#"[。！？!?]+|\.+(?=\s|$)|\n+"#)
-
-    static func scrubControlLeaks(_ raw: String) -> String {
-        var cleaned = raw
-        for regex in [controlLeakRegex, schemaLineRegex] {
-            let range = NSRange(cleaned.startIndex..<cleaned.endIndex, in: cleaned)
-            cleaned = regex.stringByReplacingMatches(in: cleaned, range: range, withTemplate: "")
-        }
-        return cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    static func text(_ raw:String, final:Bool = true) -> String {
-        let value = scrubControlLeaks(raw)
-        guard !value.isEmpty, !value.contains("`") else { return value }
-        let ns = value as NSString
-        var lines = [(source:String,key:String)]()
-        var offset = 0
-        func add(_ end:Int) {
-            let source = ns.substring(with:NSRange(location:offset,length:end-offset))
-            let key = source.trimmingCharacters(in:.whitespacesAndNewlines)
-            if !key.isEmpty { lines.append((source,key)); offset = end }
-        }
-        for hit in breaks.matches(in:value,range:NSRange(location:0,length:ns.length)) { add(NSMaxRange(hit.range)) }
-        add(ns.length)
-        var output = [(source:String,key:String)]()
-        var i = 0
-        while i < lines.count {
-            let remaining = lines.count-i
-            var skip = 0
-            for j in output.indices.reversed().prefix(128) {
-                let length = output.count-j
-                guard lines[i].key == output[j].key || (!final && remaining == 1 && output[j].key.hasPrefix(lines[i].key)) else { continue }
-                let n = min(length,remaining)
-                guard (0..<n).allSatisfy({ k in
-                    let a = output[j+k].key, b = lines[i+k].key
-                    return a == b || (!final && k == remaining-1 && a.hasPrefix(b))
-                }) else { continue }
-                if length <= remaining || !final { skip = n; break }
-            }
-            if skip > 0 { i += skip }
-            else { output.append(lines[i]); i += 1 }
-        }
-        var text = output.map(\.source).joined().trimmingCharacters(in:.whitespacesAndNewlines)
-        // Some small models omit sentence separators entirely.
-        if output.count == 1, text.utf8.count >= 8 {
-            let half = text.index(text.startIndex,offsetBy:text.count/2)
-            let left = text[..<half].trimmingCharacters(in:.whitespaces)
-            if left.count >= 4 && left == text[half...].trimmingCharacters(in:.whitespaces) { text = left }
-        }
-        return text
+        let instructions = lines.joined(separator: "\n")
+        return Result(instructions: instructions, turns: history, estimate: tokens(instructions), remembers: !memories.isEmpty || !boundaries.isEmpty)
     }
 }

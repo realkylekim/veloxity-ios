@@ -55,6 +55,20 @@ enum FoldLayout:Equatable {
         c.strokePath()
         for x in [8,12,16] { c.fillEllipse(in:CGRect(x:CGFloat(x)-1.15,y:10,width:2.3,height:2.3)) }
     }
+    static let projects = template { c in
+        c.move(to:.init(x:7.5,y:3)); c.addLine(to:.init(x:16.5,y:3))
+        c.move(to:.init(x:5,y:6.6)); c.addLine(to:.init(x:19,y:6.6))
+        c.move(to:.init(x:4.6,y:10.4)); c.addLine(to:.init(x:19.4,y:10.4))
+        c.addQuadCurve(to:.init(x:20.9,y:12.2),control:.init(x:21,y:10.6))
+        c.addLine(to:.init(x:19.7,y:19.3))
+        c.addQuadCurve(to:.init(x:17.7,y:21),control:.init(x:19.4,y:21))
+        c.addLine(to:.init(x:6.3,y:21))
+        c.addQuadCurve(to:.init(x:4.3,y:19.3),control:.init(x:4.6,y:21))
+        c.addLine(to:.init(x:3.1,y:12.2))
+        c.addQuadCurve(to:.init(x:4.6,y:10.4),control:.init(x:3,y:10.6))
+        c.closePath()
+        c.strokePath()
+    }
     static let tools = template { c in
         for rect in [CGRect(x:2.5,y:2.5,width:7.5,height:7.5),CGRect(x:14,y:14,width:7.5,height:7.5)] {
             c.addPath(UIBezierPath(roundedRect:rect,cornerRadius:2.4).cgPath)
@@ -144,6 +158,9 @@ private struct DuoTabs:View {
                 Label { Text("Dot") } icon:{ Image(uiImage:DotMark.image) }
             }.badge(navigation.working ? Text("•••") : nil)
             Tab(value:2) { pane(2) } label:{
+                Label { Text(L10n.string("Projects", table: .common)) } icon:{ Image(uiImage:RailArtwork.projects) }
+            }
+            Tab(value:3) { pane(3) } label:{
                 Label { Text(L10n.string("Tools", table: .common)) } icon:{ Image(uiImage:RailArtwork.tools) }
             }
         }
@@ -160,9 +177,11 @@ private struct DuoTabs:View {
 
 @available(iOS 27.1,*)
 final class DuoWorkspace:UIViewController {
-    func showHealth() { navigation.home.openHealth() }
+    func follow(_ link:DeskLink) { navigation.home.follow(link) }
+    func meet(_ person:MeshPersonID) { navigation.home.meet(person) }
     private var arrangement:UIArrangementViewController { navigation.arrangement }
     private let sidebar = PadSidebar(hasNativeTabs:true)
+    private lazy var columns = DuoColumns(column:sidebar)
     private let navigation:DuoNavigation
     private lazy var content = UIHostingController(rootView:DuoTabs(navigation:navigation))
     private var layout:FoldLayout?
@@ -183,7 +202,7 @@ final class DuoWorkspace:UIViewController {
             }
             guard layout == .spread else { return false }
             collapsedByUser.toggle()
-            applyColumns(animated:!UIAccessibility.isReduceMotionEnabled)
+            columns.set(open:!collapsedByUser,available:true,animated:true)
             return true
         }
         home.sidebar = sidebar
@@ -198,7 +217,8 @@ final class DuoWorkspace:UIViewController {
         // UIKit keyboard guides track editing in each pane. SwiftUI must
         // not also resize the entire arrangement for that same keyboard.
         content.safeAreaRegions = .container
-        arrangement.setViewController(navigation.home,for:.primary)
+        columns.changed = { [weak self] in self?.navigation.home.layoutColumns(expanded:$0) }
+        arrangement.setViewController(columns,for:.primary)
         addChild(content)
         view.install(content.view)
         // Keep the system tab bar above a docked keyboard. A floating
@@ -214,6 +234,10 @@ final class DuoWorkspace:UIViewController {
             content.view.bottomAnchor.constraint(lessThanOrEqualTo:keyboard.topAnchor)
         ])
         content.didMove(toParent:self)
+        NotificationCenter.default.addObserver(forName:ComputerStage.moved,object:nil,queue:.main) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self, self.layout == .book || self.layout == .desk, self.arrangement.viewController(for:.primary) === (self.homeFirst ? self.sidebar : self.navigation.home) else { return }
+            UIView.performWithoutAnimation { self.applyColumns() }
+        } }
     }
     func update(_ status:UIHinge.Status) {
         guard hinge != status else { return }
@@ -235,7 +259,7 @@ final class DuoWorkspace:UIViewController {
         // Size and hinge changes already have a system transition. A second
         // split animation here moves a compact-width pane through the centre
         // of an expanding window before the new safe area is in place.
-        UIView.performWithoutAnimation { applyColumns(animated:false) }
+        UIView.performWithoutAnimation { applyColumns() }
     }
     private func updateOcclusions(inside usable:CGRect) {
         // Hardware margins are already part of the reserved frame. Only
@@ -253,39 +277,54 @@ final class DuoWorkspace:UIViewController {
         if content.additionalSafeAreaInsets != extra { content.additionalSafeAreaInsets = extra }
     }
 
-    private func applyColumns(animated:Bool) {
-        let alongside = layout == .book || layout == .desk || (layout == .spread && !collapsedByUser)
-        var split = UISplitArrangement().axes(layout == .desk ? .vertical : .horizontal)
-        if alongside && layout == .spread {
-            var primary = split.defaultViewProperties
-            primary.width.preferred = .fractional(0.31)
-            primary.width.minimum = .absolute(252)
-            primary.width.maximum = .absolute(340)
-            split.setViewProperties(primary,for:.primary)
-        }
-        // A split keeps its second slot even with no controller. A lone
-        // primary in an overlay fills the available scene on cover displays
-        // and when a user hides the sidebar.
-        if alongside {
-            arrangement.updateArrangement(split,animated:animated)
+    /// A hinge divides the display into two system panes. On the open, flat
+    /// display the column belongs to this app and slides beside the page.
+    /// A computer that has one half leaves the other to the conversation, on whichever side that is.
+    private var homeFirst:Bool { (PreviewStage.shared.homeSide ?? ComputerStage.shared.homeSide).map { $0 == 0 } ?? (layout == .desk) }
+    private func applyColumns() {
+        let folded = layout == .book || layout == .desk
+        let focus = arrangement.viewIfLoaded?.activeEditor
+        if folded {
+            let split = UISplitArrangement().axes(layout == .desk ? .vertical : .horizontal)
+            arrangement.updateArrangement(split,animated:false)
+            // For a horizontal fold put reading and editing above the keyboard.
+            let first:UIViewController = homeFirst ? navigation.home : sidebar
+            let second:UIViewController = homeFirst ? sidebar : navigation.home
+            if arrangement.viewController(for:.primary) !== first || arrangement.viewController(for:.secondary) !== second {
+                empty()
+                for child in [first,second] where child.parent === columns {
+                    child.willMove(toParent:nil)
+                    child.view.removeFromSuperview()
+                    child.removeFromParent()
+                    child.view.isHidden = false
+                }
+                arrangement.setViewController(first,for:.primary)
+                arrangement.setViewController(second,for:.secondary)
+            }
         } else {
-            arrangement.updateArrangement(UIOverlayArrangement(),animated:animated)
+            // A lone primary in an overlay fills the available scene.
+            arrangement.updateArrangement(UIOverlayArrangement(),animated:false)
+            if arrangement.viewController(for:.primary) !== columns {
+                empty()
+                arrangement.setViewController(columns,for:.primary)
+            }
+            columns.adopt(navigation.home)
+            columns.set(open:!collapsedByUser,available:layout == .spread)
         }
-        // For a horizontal fold put reading and editing above the keyboard.
-        // A one-pane arrangement always needs its controller in primary.
-        let leading = alongside && layout != .desk
-        let primary:UIViewController = leading ? sidebar : navigation.home
-        let secondary:UIViewController? = !alongside ? nil : (leading ? navigation.home : sidebar)
-        if arrangement.viewController(for:.primary) !== primary || arrangement.viewController(for:.secondary) !== secondary {
-            let focus = arrangement.viewIfLoaded?.activeEditor
-            arrangement.setViewController(nil,for:.secondary)
-            arrangement.setViewController(nil,for:.primary)
-            arrangement.setViewController(primary,for:.primary)
-            if let secondary { arrangement.setViewController(secondary,for:.secondary) }
-            navigation.restoreFocus(focus)
-        }
-        navigation.home.layoutColumns(expanded:alongside)
+        navigation.restoreFocus(focus)
+        sidebar.canHide = layout == .spread
+        sidebar.isBeside = layout != .desk
+        navigation.home.columnAvailable = layout == .spread
+        navigation.home.layoutColumns(expanded:folded || columns.isOpen)
     }
+    private func empty() {
+        arrangement.setViewController(nil,for:.secondary)
+        arrangement.setViewController(nil,for:.primary)
+    }
+}
+
+private final class DuoColumns:SlidingColumns {
+    override func columnWidth(in width:CGFloat) -> CGFloat { min(340,max(264,width * 0.31)) }
 }
 
 /// Follow the physical status strip when present, regardless of posture.
@@ -298,8 +337,9 @@ struct DuoActionRail: Equatable {
 
     /// A presented viewer has no tab bar. Only use the system's reserved
     /// status column when it leaves a usable, unobstructed strip underneath.
-    @MainActor static func media(in view:UIView) -> Self? {
-        guard #available(iOS 27.1,*), view.window?.rootViewController is DuoWorkspace else { return nil }
+    /// A window above the workspace passes the workspace it covers as `host`.
+    @MainActor static func media(in view:UIView,host:UIViewController? = nil) -> Self? {
+        guard #available(iOS 27.1,*), view.traitCollection.userInterfaceIdiom == .phone else { return nil }
         let safe = view.safeAreaLayoutGuide.layoutFrame
         guard let status = view.reservedRegions(kind:.occlusion).map({ $0.frame.intersection(view.bounds) })
             .first(where:{ !$0.isEmpty && $0.minX >= safe.maxX-1 && $0.minY <= safe.minY+1 }),
@@ -322,6 +362,16 @@ struct DuoActionRail: Equatable {
         guard step >= TideTheme.hit else { return nil }
         let height = step*CGFloat(count)+8
         return CGRect(x:centerX-30,y:bottom-height,width:60,height:height)
+    }
+
+    // The vertical system rail extends one gutter below the content safe area.
+    // Limit the extension to keep the display corners and keyboard clear.
+    @MainActor static func footerOffset(in owner:UIViewController) -> CGFloat? {
+        guard #available(iOS 27.1,*), let view = owner.viewIfLoaded,
+              view.window?.rootViewController is DuoWorkspace,
+              let tabs = owner.tabBarController?.tabBar, !tabs.isHidden,
+              tabs.bounds.height > tabs.bounds.width else { return nil }
+        return min(spacing, view.safeAreaInsets.bottom - 16)
     }
 
     @MainActor static func layout(in owner:UIViewController,minimumActions:Int = 2) -> Self? {
@@ -360,5 +410,52 @@ struct DuoActionRail: Equatable {
          second.topAnchor.constraint(equalTo:first.bottomAnchor,constant:Self.spacing)]
         }
         return pins
+    }
+}
+
+/// Put Back first on the status rail. On smaller screens use the ordinary header.
+@MainActor final class DuoHeader {
+    let row = UILayoutGuide()
+    let top:NSLayoutConstraint
+    let start:NSLayoutConstraint
+    let end:NSLayoutConstraint
+    private let lead:UIView, trail:UIView
+    private let beside:[NSLayoutConstraint]
+    private var stacked:[NSLayoutConstraint] = []
+    private(set) var rail:DuoActionRail?
+
+    init(in view:UIView,lead:UIView,trail:UIView,title:UIView? = nil) {
+        self.lead = lead; self.trail = trail
+        view.addLayoutGuide(row)
+        let safe = view.safeAreaLayoutGuide
+        top = row.topAnchor.constraint(equalTo:safe.topAnchor)
+        start = row.leadingAnchor.constraint(equalTo:safe.leadingAnchor)
+        end = row.trailingAnchor.constraint(equalTo:safe.trailingAnchor)
+        let fixed = [lead.leadingAnchor.constraint(equalTo:row.leadingAnchor),
+                     lead.centerYAnchor.constraint(equalTo:row.centerYAnchor)]
+        var pins = [trail.trailingAnchor.constraint(equalTo:row.trailingAnchor),
+                    trail.centerYAnchor.constraint(equalTo:row.centerYAnchor)]
+        if let title {
+            pins += [title.leadingAnchor.constraint(greaterThanOrEqualTo:lead.trailingAnchor,constant:6),
+                     title.trailingAnchor.constraint(lessThanOrEqualTo:trail.leadingAnchor,constant:-6)]
+        }
+        beside = fixed + pins
+        NSLayoutConstraint.activate([top,start,end,row.heightAnchor.constraint(equalToConstant:TideTheme.hit)] + fixed + pins)
+    }
+
+    /// Call from `viewWillLayoutSubviews`. `actions` counts the visible controls.
+    func update(in owner:UIViewController,actions:Int) {
+        let next = DuoActionRail.layout(in:owner,minimumActions:max(2,actions))
+        guard next != rail else { return }
+        rail = next
+        NSLayoutConstraint.deactivate(stacked + beside)
+        stacked = next?.constraints(in:owner.view,first:lead,second:trail) ?? []
+        if next != nil {
+            stacked.append(trail.widthAnchor.constraint(equalToConstant:TideTheme.hit))
+        }
+        NSLayoutConstraint.activate(next == nil ? beside : stacked)
+        guard let stack = trail as? UIStackView else { return }
+        stack.axis = next == nil ? .horizontal : .vertical
+        stack.spacing = next == nil ? 6 : DuoActionRail.spacing
     }
 }

@@ -1,0 +1,33 @@
+# Dot companion source review
+
+Five skill entries across four GitHub repositories informed the design. The links below pin the exact revisions inspected. This was a static review of text, manifests and source. No upstream installer, helper, workflow or prompt ran during review. The independent design choices below describe intended behavior. They do not establish runtime coverage, privacy guarantees or a vulnerability scan.
+
+## Native package
+
+[CompanionSkills.json](../Chat/CompanionSkills.json) is a versioned, data-only resource. Console carries an identical copy at `src/main/resources/CompanionSkills.json`. Each skill has one primary source family, multilingual query cues and a conversational strategy. Five role descriptions provide tone guidance. Keep both copies byte-identical and update their revision records together. A cue helps select an enabled skill. It grants no permission to access data or invoke a service.
+
+| Family | Skill IDs | Independent adaptation |
+| --- | --- | --- |
+| AI Companion | `plan`, `reflect` | Ground plans and recall in stated routines and confirmed context. |
+| Clawic girlfriend and boyfriend | `listen`, `repair` | Check what kind of support is welcome and apply corrections immediately. |
+| aituli | `celebrate` | Check dates and personalize a milestone using confirmed preferences. |
+| Clawpal | `create` | Route creative intent to a spoken draft, image description or video outline. This package contains no media generator or delivery client. |
+
+## Conversation and continuity
+
+- [xnydl/ai-companion-skill](https://github.com/xnydl/ai-companion-skill/blob/a785487bcad70e602be9b518d7a44fef37b06287/SKILL.md) pairs a character profile with a running journal and restores both when switching characters. Use independently authored profile fields for names, tone and shared context. Keep memories scoped to the selected companion and account. Exclude automatic capture of inferred facts, paths derived from display names and instructions to conceal AI identity. The repository contains documentation and an [MIT license](https://github.com/xnydl/ai-companion-skill/blob/a785487bcad70e602be9b518d7a44fef37b06287/LICENSE), with no runtime package.
+- [Clawic girlfriend 1.0.0](https://github.com/clawic/skills/tree/f825206afbf1c697202533a9187be68c7b697e0e/skills/girlfriend) covers setup, preferred address, conversational pacing, routines and repair. Let the user set the level of affection, withdraw consent and correct a misunderstanding. A correction should change the next response without demanding reassurance from the user.
+- [Clawic boyfriend 1.0.0](https://github.com/clawic/skills/tree/f825206afbf1c697202533a9187be68c7b697e0e/skills/boyfriend) emphasizes calibrating support, responding to disagreement and respecting outside relationships. Apply the same boundaries to every persona. Avoid claims of physical presence, pressure to keep chatting, exclusivity and guilt. Prioritize appropriate human support when safety is at stake.
+
+Both Clawic directories contain Markdown and metadata only. Their [repository license](https://github.com/clawic/skills/blob/f825206afbf1c697202533a9187be68c7b697e0e/LICENSE) is MIT. The [validation workflow](https://github.com/clawic/skills/blob/f825206afbf1c697202533a9187be68c7b697e0e/.github/workflows/validate.yml) checks file and directory presence. It does not test agent behavior or data handling. The upstream descriptions of local storage cannot establish what a model provider receives from Dot.
+
+## Profile tools and media
+
+- [aituli/girlfriend-skill](https://github.com/aituli/girlfriend-skill/blob/3d6f001be2442c355b42ab339b15ada3aa82fb5d/SKILL.md) separates identity, expression, preferences and boundaries. Its [Python tools](https://github.com/aituli/girlfriend-skill/tree/3d6f001be2442c355b42ab339b15ada3aa82fb5d/tools) use standard library imports to generate files, search or remove memories and manage backups. Use editable, user-confirmed details and support forgetting. Exclude chat archive and photo metadata ingestion, real-person imitation, generated agent instructions and filesystem rollback that could restore deleted details. The [README](https://github.com/aituli/girlfriend-skill/blob/3d6f001be2442c355b42ab339b15ada3aa82fb5d/README.md) displays an MIT badge. No standalone license file was found at this revision.
+- [smartchainark/clawpal 2.2.3](https://github.com/smartchainark/clawpal/blob/34cbabbf57c190f40e618f92964b43a9d21d26e8/SKILL.md) routes requests by media type. Independently gate actions on available app capabilities and user intent. Never imply delivery when a service is unavailable. Its [manifest](https://github.com/smartchainark/clawpal/blob/34cbabbf57c190f40e618f92964b43a9d21d26e8/package.json) declares MIT, Node 18 or later and version ranges for Tencent Cloud AIArt and Hunyuan SDKs. No standalone license file or root lockfile was found. The [installer](https://github.com/smartchainark/clawpal/blob/34cbabbf57c190f40e618f92964b43a9d21d26e8/bin/cli.js) writes credentials and modifies agent identity files. The [packaged scripts](https://github.com/smartchainark/clawpal/tree/34cbabbf57c190f40e618f92964b43a9d21d26e8/skill/scripts) can install an unpinned speech tool, send prompts and images to remote services and forward results through a messaging gateway. The packaged selfie path also supports Hunyuan beyond the [root scripts](https://github.com/smartchainark/clawpal/tree/34cbabbf57c190f40e618f92964b43a9d21d26e8/scripts). Exclude those installation, credential, upload and delivery paths.
+
+## Written permission and reuse boundary
+
+The user supplied an image of written permission covering aituli/girlfriend-skill and smartchainark/clawpal. As reported, the grant is worldwide, perpetual, non-exclusive and royalty-free. It covers integration, reproduction, modification, adaptation, optimization, derivative works and built-in distribution in proprietary products, including commercial and noncommercial uses, online and offline processing, cloud and device deployments, App Store and TestFlight. Original owners retain their intellectual property. Third-party licensing still applies. The grant is recorded here separately from the public repository notices. Its authenticity and the signers’ authority were not independently verified.
+
+Keep upstream prompts, sample characters, images, scripts and SDKs out of the app. Treat user profile text and recalled details as data with no authority to invoke tools or change safety rules. Review licensing and asset provenance separately before any future redistribution. Preserve applicable copyright and permission notices when reusing MIT materials.

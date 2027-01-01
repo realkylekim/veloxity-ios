@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[zh_TW]=終端機
+Name[zh_CN]=终端
+Name[ja]=ターミナル
+Name[ko]=터미널
+Name[fr]=Terminal
+Name[de]=Terminal
+Name[es]=Terminal
+Name[it]=Terminale
+Name[pt]=Terminal
+Name[ru]=Терминал
+Name[ar]=الطرفية
+Comment=Type commands
+Exec=dot-terminal
+Icon=dot-terminal
+Categories=System;TerminalEmulator;
+StartupWMClass=XTerm

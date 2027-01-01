@@ -1,0 +1,731 @@
+{
+ "en": {
+  "regions": [
+   "en-US",
+   "en-GB",
+   "en-CA",
+   "en-AU"
+  ],
+  "lexicon": {
+   "*": "en-US",
+   "en-GB": "en-GB",
+   "en-AU": "en-GB",
+   "en-CA": "en-GB"
+  },
+  "methods": [
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "àáâäæãåā",
+   "c": "çćč",
+   "e": "èéêëēėę",
+   "i": "ìíîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "òóôöõøœō",
+   "s": "ßśš",
+   "u": "ùúûüū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()$&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'"
+ },
+ "fr": {
+  "regions": [
+   "fr-FR",
+   "fr-CA",
+   "fr-BE",
+   "fr-CH"
+  ],
+  "lexicon": {
+   "*": "fr"
+  },
+  "methods": [
+   {
+    "id": "azerty",
+    "engine": "alphabet",
+    "rows": [
+     "azertyuiop",
+     "qsdfghjklm",
+     "wxcvbn'"
+    ]
+   },
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "qwertz",
+    "engine": "alphabet",
+    "rows": [
+     "qwertzuiop",
+     "asdfghjkl",
+     "yxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "àâæáäãåā",
+   "c": "çćč",
+   "e": "éèêëēėę",
+   "i": "ìíîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "òóôöõøœō",
+   "s": "ßśš",
+   "u": "ùúûüū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()€&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>$£¥«»",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'",
+  "quotes": [
+   "« ",
+   " »"
+  ],
+  "spacedStops": ":;?!"
+ },
+ "de": {
+  "regions": [
+   "de-DE",
+   "de-AT",
+   "de-CH"
+  ],
+  "lexicon": {
+   "*": "de"
+  },
+  "methods": [
+   {
+    "id": "qwertz",
+    "engine": "alphabet",
+    "rows": [
+     "qwertzuiopü",
+     "asdfghjklöä",
+     "yxcvbnm"
+    ]
+   },
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "äàáâæãåā",
+   "c": "çćč",
+   "e": "èéêëēėę",
+   "i": "ìíîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "öòóôõøœō",
+   "s": "ßśš",
+   "u": "üùúûū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()€&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>$£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'",
+  "quotes": [
+   "„",
+   "“"
+  ]
+ },
+ "es": {
+  "regions": [
+   "es-ES",
+   "es-MX",
+   "es-US",
+   "es-AR"
+  ],
+  "lexicon": {
+   "*": "es"
+  },
+  "methods": [
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjklñ",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "áàâäæãåªā",
+   "c": "çćč",
+   "e": "éèêëēėę",
+   "i": "íìîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "óòôöõøœºō",
+   "s": "ßśš",
+   "u": "úüùûū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()€&@\"",
+    ".,?!¿¡'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!¿¡",
+  "quotes": [
+   "«",
+   "»"
+  ]
+ },
+ "it": {
+  "regions": [
+   "it-IT",
+   "it-CH"
+  ],
+  "lexicon": {
+   "*": "it"
+  },
+  "methods": [
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "àáâäæãåā",
+   "c": "çćč",
+   "e": "èéêëēėę",
+   "i": "ìíîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "òóôöõøœō",
+   "s": "ßśš",
+   "u": "ùúûüū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()€&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'",
+  "quotes": [
+   "«",
+   "»"
+  ]
+ },
+ "pt": {
+  "regions": [
+   "pt-BR"
+  ],
+  "lexicon": {
+   "*": "pt-BR"
+  },
+  "methods": [
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "ãáàâäæåā",
+   "c": "çćč",
+   "e": "èéêëēėę",
+   "i": "ìíîïīį",
+   "l": "ł",
+   "n": "ñń",
+   "o": "õóòôöøœō",
+   "s": "ßśš",
+   "u": "ùúûüū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()$&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'"
+ },
+ "nl": {
+  "regions": [
+   "nl-NL",
+   "nl-BE"
+  ],
+  "lexicon": {
+   "*": "nl"
+  },
+  "methods": [
+   {
+    "id": "qwerty",
+    "engine": "alphabet",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "azerty",
+    "engine": "alphabet",
+    "rows": [
+     "azertyuiop",
+     "qsdfghjklm",
+     "wxcvbn'"
+    ]
+   }
+  ],
+  "variants": {
+   "a": "àáâäæãåā",
+   "c": "çćč",
+   "e": "ëéèêēėę",
+   "i": "ïíìîīįĳ",
+   "l": "ł",
+   "n": "ñń",
+   "o": "òóôöõøœō",
+   "s": "ßśš",
+   "u": "ùúûüū",
+   "y": "ÿ",
+   "z": "žźż",
+   "g": "ğ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()€&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!'"
+ },
+ "ar": {
+  "regions": [
+   "ar-SA",
+   "ar-EG",
+   "ar-AE",
+   "ar-MA"
+  ],
+  "rtl": true,
+  "lexicon": {},
+  "methods": [
+   {
+    "id": "arabic",
+    "engine": "alphabet",
+    "rows": [
+     "ضصثقفغعهخحج",
+     "شسيبلاتنمكط",
+     "ذءؤرىةوزظد"
+    ]
+   }
+  ],
+  "variants": {
+   "ا": "أإآٱ",
+   "ي": "ئى",
+   "ه": "ة",
+   "و": "ؤ",
+   "ك": "گ",
+   "ب": "پ",
+   "ج": "چ",
+   "ف": "ڤ",
+   "ل": [
+    "لا",
+    "لأ",
+    "لإ",
+    "لآ"
+   ],
+   "ز": "ژ",
+   "ت": "ة",
+   "ء": "ًٌٍَُِّْ",
+   "ى": "ئ"
+  },
+  "symbols": {
+   "digits": "١٢٣٤٥٦٧٨٩٠",
+   "symbols": [
+    "-/:؛()$&@\"",
+    ".،؟!'"
+   ],
+   "more": [
+    "[]{}#٪^*+=",
+    "_\\|~<>€£¥•",
+    ".،؟!'"
+   ]
+  },
+  "digitsBy": {
+   "ar-MA": "1234567890",
+   "ar-AE": "1234567890"
+  },
+  "stops": ".،؟!"
+ },
+ "he": {
+  "regions": [
+   "he-IL"
+  ],
+  "rtl": true,
+  "lexicon": {
+   "*": "he"
+  },
+  "methods": [
+   {
+    "id": "hebrew",
+    "engine": "alphabet",
+    "rows": [
+     "קראטוןםפ",
+     "שדגכעיחלךף",
+     "זסבהנמצתץ"
+    ]
+   }
+  ],
+  "variants": {
+   "ש": [
+    "שׁ",
+    "שׂ"
+   ],
+   "ג": "׳",
+   "ח": "׳",
+   "נ": "₪",
+   "ר": "״"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()₪&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!״"
+ },
+ "ko": {
+  "regions": [
+   "ko-KR"
+  ],
+  "lexicon": {},
+  "methods": [
+   {
+    "id": "dubeolsik",
+    "engine": "hangul",
+    "rows": [
+     "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ",
+     "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ",
+     "ㅋㅌㅊㅍㅠㅜㅡ"
+    ],
+    "shifted": {
+     "ㅂ": "ㅃ",
+     "ㅈ": "ㅉ",
+     "ㄷ": "ㄸ",
+     "ㄱ": "ㄲ",
+     "ㅅ": "ㅆ",
+     "ㅐ": "ㅒ",
+     "ㅔ": "ㅖ"
+    }
+   }
+  ],
+  "variants": {
+   "ㅂ": "ㅃ",
+   "ㅈ": "ㅉ",
+   "ㄷ": "ㄸ",
+   "ㄱ": "ㄲ",
+   "ㅅ": "ㅆ",
+   "ㅐ": "ㅒ",
+   "ㅔ": "ㅖ"
+  },
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/:;()₩&@\"",
+    ".,?!'"
+   ],
+   "more": [
+    "[]{}#%^*+=",
+    "_\\|~<>€£¥•",
+    ".,?!'"
+   ]
+  },
+  "stops": ".,?!~"
+ },
+ "ja": {
+  "regions": [
+   "ja-JP"
+  ],
+  "lexicon": {
+   "*": "ja"
+  },
+  "methods": [
+   {
+    "id": "kana",
+    "engine": "kana",
+    "flick": [
+     [
+      "あいうえお",
+      "かきくけこ",
+      "さしすせそ"
+     ],
+     [
+      "たちつてと",
+      "なにぬねの",
+      "はひふへほ"
+     ],
+     [
+      "まみむめも",
+      "や（ゆ）よ",
+      "らりるれろ"
+     ],
+     [
+      "゛゜小",
+      "わをんー",
+      "、。？！…"
+     ]
+    ]
+   },
+   {
+    "id": "romaji",
+    "engine": "romaji",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjklー",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "variants": {},
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/：@（）「」¥&",
+    "。、？！・"
+   ],
+   "more": [
+    "［］｛｝#%^*+=",
+    "_＼｜〜＜＞$€£•",
+    "。、？！・"
+   ]
+  },
+  "stops": "。、？！",
+  "quotes": [
+   "「",
+   "」"
+  ]
+ },
+ "zh-Hans": {
+  "regions": [
+   "zh-Hans-CN",
+   "zh-Hans-SG"
+  ],
+  "lexicon": {
+   "*": "zh-Hans"
+  },
+  "methods": [
+   {
+    "id": "pinyin",
+    "engine": "pinyin",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "bopomofo",
+    "engine": "bopomofo",
+    "rows": [
+     "ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ",
+     "ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ",
+     "ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ",
+     "ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ"
+    ]
+   }
+  ],
+  "variants": {},
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/：；（）「」@“",
+    "。，、？！…"
+   ],
+   "more": [
+    "【】｛｝#%^*+=",
+    "_—＼｜～《》$&·",
+    "。，、？！…"
+   ]
+  },
+  "stops": "，。？！、",
+  "quotes": [
+   "“",
+   "”"
+  ]
+ },
+ "zh-Hant": {
+  "regions": [
+   "zh-Hant-TW",
+   "zh-Hant-HK"
+  ],
+  "lexicon": {
+   "*": "zh-Hant"
+  },
+  "methods": [
+   {
+    "id": "bopomofo",
+    "engine": "bopomofo",
+    "rows": [
+     "ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ",
+     "ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ",
+     "ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ",
+     "ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ"
+    ]
+   },
+   {
+    "id": "cangjie",
+    "engine": "cangjie",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "quick",
+    "engine": "quick",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "pinyin",
+    "engine": "pinyin",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   },
+   {
+    "id": "jyutping",
+    "engine": "jyutping",
+    "rows": [
+     "qwertyuiop",
+     "asdfghjkl",
+     "zxcvbnm"
+    ]
+   }
+  ],
+  "first": {
+   "zh-Hant-HK": "quick"
+  },
+  "variants": {},
+  "symbols": {
+   "digits": "1234567890",
+   "symbols": [
+    "-/：；（）「」@“",
+    "。，、？！…"
+   ],
+   "more": [
+    "【】｛｝#%^*+=",
+    "_—＼｜～《》$&·",
+    "。，、？！…"
+   ]
+  },
+  "stops": "，。？！、",
+  "quotes": [
+   "「",
+   "」"
+  ]
+ }
+}

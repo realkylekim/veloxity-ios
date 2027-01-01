@@ -1,0 +1,4 @@
+Kokoro by hexgrad (Apache 2.0). Vocabulary subsets from https://huggingface.co/hexgrad/Kokoro-82M and https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh.
+Quantized models and voice embeddings from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX@1939ad2a8e416c0acfeecc08a694d14ef25f2231 and https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX@6cc0f0d2ebe369a68b0df87c2b65c1af8c0ac3e3.
+English pronunciation dictionary (default readings extracted from us_gold.json) and ZH_MAP subset from https://github.com/hexgrad/misaki/tree/fba1236595f2d2bf21d414ba6e57d25256afada3, Apache 2.0. Chinese frontend adapted by Misaki from PaddleSpeech, Copyright (c) 2021 PaddlePaddle Authors. All Rights Reserved.
+Microsoft.ML.OnnxRuntime 1.22.0. See ORT-LICENSE.txt and ThirdPartyNotices.txt.

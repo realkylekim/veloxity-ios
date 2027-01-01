@@ -1,0 +1,17 @@
+# name dark light: the same surfaces as dot-shell and the app draw. `base` holds content, `face` is the window, `side` lies beside it.
+face    #242426 #FBFAF8
+side    #1F1F21 #F3F1ED
+base    #19191B #FFFFFF
+raised  #333336 #FFFFFF
+menu    #2B2B2E #FFFFFF
+ink     #F1EFEB #1D1C1A
+faint   #A5A19B #6F6B65
+line    rgba(255,255,255,0.09) rgba(29,28,26,0.10)
+edge    rgba(255,255,255,0.13) rgba(29,28,26,0.16)
+hover   rgba(255,255,255,0.08) rgba(29,28,26,0.06)
+press   rgba(255,255,255,0.14) rgba(29,28,26,0.11)
+light   rgba(255,255,255,0.10) rgba(255,255,255,0.9)
+accent  #D2582C #C9502A
+text    #F08A63 #B5431F
+wash    rgba(229,103,58,0.26) rgba(229,103,58,0.18)
+thumb   rgba(255,255,255,0.30) rgba(29,28,26,0.28)

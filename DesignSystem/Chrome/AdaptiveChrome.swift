@@ -29,6 +29,75 @@ extension UIScrollView {
     }
 }
 
+/// Blurs content behind a floating footer, from the top of its input to the
+/// bottom of the screen. It adds no colour of its own: the page shows through
+/// at its original brightness, only softer.
+final class FooterFade: UIVisualEffectView {
+    /// Distance above the input over which the blur begins.
+    static let lead: CGFloat = 20
+    private let reveal = FalloffView()
+
+    init() {
+        super.init(effect:UIBlurEffect(style:.regular))
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        reveal.show(.black,[(0,0),(0.10,0.3),(0.24,0.82),(0.4,1),(1,1)])
+        mask = reveal
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view:FooterFade,_:UITraitCollection) in view.setNeedsLayout() }
+        NotificationCenter.default.addObserver(self,selector:#selector(clearTint),name:UIAccessibility.reduceTransparencyStatusDidChangeNotification,object:nil)
+    }
+    required init?(coder:NSCoder) { fatalError() }
+
+    /// Place the blur directly above `content`, reaching up to `input`.
+    func install(over content:UIView, from input:NSLayoutYAxisAnchor, across width:UIView? = nil) {
+        let width = width ?? content
+        guard let host = content.superview else { return }
+        translatesAutoresizingMaskIntoConstraints = false
+        host.insertSubview(self,aboveSubview:content)
+        let start = topAnchor.constraint(equalTo:input,constant:-Self.lead)
+        start.priority = .init(999)
+        NSLayoutConstraint.activate([
+            start,
+            leadingAnchor.constraint(equalTo:width.leadingAnchor),
+            trailingAnchor.constraint(equalTo:width.trailingAnchor),
+            bottomAnchor.constraint(equalTo:content.bottomAnchor)
+        ])
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        clearTint()
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        reveal.frame = bounds
+        clearTint()
+    }
+
+    /// A system material is a blur, a brightness curve and a grey fill. Keep
+    /// the blur. Reduce Transparency gets a plain page-coloured footer.
+    @objc private func clearTint() {
+        let opaque = UIAccessibility.isReduceTransparencyEnabled
+        contentView.backgroundColor = opaque ? TideTheme.paper.color : .clear
+        for layer in subviews where layer !== contentView {
+            if let filters = layer.layer.filters, !filters.isEmpty {
+                let blur = filters.filter { String(describing:$0).localizedCaseInsensitiveContains("blur") }
+                if !blur.isEmpty, blur.count != filters.count { layer.layer.filters = blur }
+                layer.backgroundColor = .clear
+            } else { layer.isHidden = !opaque }
+        }
+    }
+}
+
+private final class FalloffView: UIView {
+    override class var layerClass:AnyClass { CAGradientLayer.self }
+    func show(_ color:UIColor,_ stops:[(CGFloat,CGFloat)]) {
+        guard let gradient = layer as? CAGradientLayer else { return }
+        gradient.colors = stops.map { color.withAlphaComponent($0.1).cgColor }
+        gradient.locations = stops.map { NSNumber(value:Double($0.0)) }
+    }
+}
+
 /// The blink and head turns use re-lit 3D poses. Core Animation can replay
 /// them independently of scrolling. Keep the large version out of the tab bar.
 final class DotPortrait:UIImageView {

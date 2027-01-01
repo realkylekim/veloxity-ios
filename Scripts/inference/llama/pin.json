@@ -1,0 +1,31 @@
+{
+  "commit": "88405c1afe4557e6e90e078650d94d61a3a568aa",
+  "archive_url": "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/88405c1afe4557e6e90e078650d94d61a3a568aa",
+  "archive_sha256": "6d0d668d61d3fd223a78890ed6685cd412f3c118df8092ec5f45b9fea9c11759",
+  "headers": {
+    "ggml-alloc.h": "d114067f9099c4a0e2bbc0625c676d4894d9cf0ea27168ee072c7de0e71bb51d",
+    "ggml-backend.h": "31879e16308b7894f2156d34d0fb4fbf62e919c11799ebe656e5f9b2d2415052",
+    "ggml-blas.h": "e76cb8594dc9866d99e7d63191b9fff6ab8b50244b4a28ce3af0f962964a6b5b",
+    "ggml-cpu.h": "316279e004cdeb8e6ef78599acb602bf79a8abdf897fed9fd1914808c1518c6e",
+    "ggml-metal.h": "322f36cd30f3e9e7aad7b5b9bc63078012fd0b7706ac4e24f5721b604f3d8980",
+    "ggml-opt.h": "3586de1bc8a934b5c72339e2b6937b0641e8f149b512231e666f67de0736eea2",
+    "ggml.h": "2c37ae7e63c6b1db28891fea892d5001d24c27b9bc13dfad8b487f3909b2ba35",
+    "gguf.h": "108cb431b4e2c04e1ff1f1f21a8588a019da7d1f24ceca610d0d1ff0e24769fa",
+    "llama.h": "95139e4abb8300c3d2b13b37499a834bf8cf1a3bb00a53b93f133ab48632c8a4",
+    "mtmd-helper.h": "be910287889be06749c4b836acdac369473661421a15c0120d3cb018197c3d10",
+    "mtmd.h": "1dc938cd32f21e38c7c3f0b51ab7a70e5c6e0054590c814eb508bad4c5cc6da8"
+  },
+  "module_sha256": "b5651903a342dc59fb4fe16ff9cc82ba4d08fdb142458aeacf516e7c31c15f15",
+  "slices": {
+    "ios-arm64": {
+      "sha256": "2355a26c9085fb898ba0259a02faf6da71f3ac6188ed8edddbbf1df26fdd2871",
+      "uuid": "C232D720-C97A-3B33-88C0-9FC7A65AA4CB",
+      "llama_mtmd_exports_sha256": "a6153a1a7060b3b70dca2417edfb9cc00d04002f94c7c410273a496a794323e4"
+    },
+    "ios-arm64-simulator": {
+      "sha256": "b98a53beb43c52cf50f9a8d4f868b04d0ed41ffe1bbda54307491b1ef9f7a9eb",
+      "uuid": "14F78863-9284-37BD-882A-368EB7B5BA61",
+      "llama_mtmd_exports_sha256": "a6153a1a7060b3b70dca2417edfb9cc00d04002f94c7c410273a496a794323e4"
+    }
+  }
+}

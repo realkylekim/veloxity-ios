@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Action
+Name=Quick Look
+Name[zh_TW]=快速查看
+Name[zh_CN]=快速查看
+Name[ja]=クイックルック
+Name[ko]=훑어보기
+Name[fr]=Coup d’œil
+Name[de]=Übersicht
+Name[es]=Vista rápida
+Name[it]=Visualizzazione rapida
+Name[pt_BR]=Visualização Rápida
+Name[nl]=Snelle weergave
+Name[ar]=نظرة سريعة
+Name[he]=מבט מהיר
+Icon=view-reveal
+Profiles=one;
+
+[X-Action-Profile one]
+Name=one
+MimeTypes=all/allfiles;
+SelectionCount=1
+Exec=dot-shell look %f

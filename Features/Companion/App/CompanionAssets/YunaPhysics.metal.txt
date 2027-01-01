@@ -1,0 +1,479 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct YPNode {
+    float4 rest;       // bind position (m), mobility
+    int4 binding;      // pose slot, material, opposing segment, garment pair
+    int4 neighbors;    // segment starts on distinct guides
+    float4 response;   // stiffness, damping, mass, travel
+    float4 shape;      // length and bend compliance, cone cosine, thickness
+    float4 fit;        // volume compliance (>0), matched panel (-1), or standard guide (0) in x
+                       // normal slack, support, friction in yzw for fitted regions
+                       // standard strips store cos/sin limit and torsional compliance
+};
+struct YPCollider {
+    float4 a, b;       // posed endpoints, radius and minimum detail in w
+    float4 oldA, oldB;
+};
+struct YPState {
+    float4 anchor;
+    float4 offset;
+    float4 velocity;   // absolute m/s, including skeletal transport
+};
+struct YPContact {
+    float4 center, previous; // swept fingertip in metres, radius / strength
+    float4 pull, velocity;   // target offset / kind, surface speed / friction
+    int4 guides;
+    float4 weight, along;    // barycentric binding on the actual hit triangle
+};
+static_assert(sizeof(YPContact) == 112, "Touch layout must match YunaPhysics.swift");
+static_assert(sizeof(YPNode) == 96 && sizeof(YPCollider) == 64 && sizeof(YPState) == 48,
+              "Guide layouts must match YunaPhysics.swift");
+
+static float3 ypBound(float3 v, float radius) {
+    return v * min(1.0f, radius * rsqrt(max(1e-14f, dot(v, v))));
+}
+
+static float ypNearest(float3 p, float3 a, float3 b) {
+    float3 e = b - a;
+    return saturate(dot(p - a, e) / max(1e-12f, dot(e, e)));
+}
+
+// Split prediction from constraint projection. Both sides of a contact see the
+// same substep, even when their roots are driven by different bones.
+kernel void yunaGuidePredictV4(const device YPNode *nodes [[buffer(0)]],
+                            constant float4x4 *bones [[buffer(2)]],
+                            const device YPState *previous [[buffer(4)]],
+                            constant int4 &quality [[buffer(6)]],
+                            constant float4 &step [[buffer(7)]],
+                            constant uint &extent [[buffer(8)]],
+                            device float4 *predicted [[buffer(9)]],
+                            constant YPContact *touches [[buffer(10)]],
+                            constant uint &touchCount [[buffer(11)]],
+                            constant float4x4 *priorBones [[buffer(12)]],
+                            uint guide [[thread_position_in_grid]]) {
+    if (guide >= extent) return;
+    const uint base = guide * 6;
+    const int kind = nodes[base].binding.y;
+    const float4 profile = nodes[base].response;
+    const float4x4 pose = bones[nodes[base].binding.x];
+    const float3 root = (pose * float4(nodes[base].rest.xyz, 1)).xyz;
+    bool reset = step.w > 0 || quality[kind] == 0;
+    bool rebase = false;
+    if (!reset) {
+        const float3 tip = (pose * float4(nodes[base+5].rest.xyz, 1)).xyz;
+        // A cut has no physical velocity. Preserve the previous local bend
+        // through the discontinuity, then resume from rest on the next tick.
+        rebase = distance(root, previous[base].anchor.xyz) > max(0.09f, 6.0f * step.x)
+              || distance(tip, previous[base+5].anchor.xyz) > max(0.135f, 10.0f * step.x);
+    }
+    // The authored shape is already at rest under gravity. Its elastic preload
+    // follows the bone, while the actual gravitational field stays vertical.
+    const float3 gravity = float3(0, -9.81f, 0);
+    const float3 load = gravity - (pose * float4(gravity, 0)).xyz;
+    const float dt = step.x;
+    predicted[base] = float4(root, reset ? -1.0f : (rebase ? -2.0f : 0.0f));
+    for (uint j = 1; j < 6; ++j) {
+        const uint i = base + j;
+        const float3 anchor = (pose * float4(nodes[i].rest.xyz, 1)).xyz;
+        const float mobility = nodes[i].rest.w;
+        if (reset || mobility == 0) {
+            predicted[i] = float4(anchor, 0);
+            continue;
+        }
+        if (rebase) {
+            float4x4 prior = priorBones[nodes[base].binding.x];
+            float3 old = previous[i].offset.xyz;
+            float3 local = float3(dot(prior[0].xyz, old), dot(prior[1].xyz, old), dot(prior[2].xyz, old));
+            predicted[i] = float4(anchor + (pose * float4(local, 0)).xyz, 0);
+            continue;
+        }
+        float mass = profile.z * (kind == 1 ? 1.22f - 0.075f * float(j) : 1.0f);
+        float3 offset = previous[i].offset.xyz;
+        float3 velocity = previous[i].velocity.xyz;
+        float3 relative = velocity - (anchor - previous[i].anchor.xyz) / dt;
+        // Implicit spring/damper in the moving attachment frame. Subtracting
+        // transport from absolute velocity retains inertia on turns and stops.
+        float strain = length(offset) / max(0.0001f, profile.w * mobility);
+        float k = profile.x * (1.0f + 2.3f * strain * strain) / (mass * max(mobility, 0.08f));
+        float damping = profile.y / sqrt(mass * max(0.08f, mobility)) + 1.45f * length(relative);
+        float3 force = load * mobility;
+        if (kind > 0) {
+            // Only dissipate energy against still air. The exposed area of a
+            // strand is largest perpendicular to its tangent.
+            float3 edge = (pose * float4(nodes[i].rest.xyz - nodes[i-1].rest.xyz, 0)).xyz;
+            float3 tangent = edge * rsqrt(max(1e-10f, dot(edge, edge)));
+            float3 flow = velocity - 0.84f * dot(tangent, velocity) * tangent;
+            force -= (kind == 1 ? 0.62f : 1.18f) * length(flow) * flow / mass;
+            // A grip is a compliant constraint in the moving attachment
+            // frame. Project against the swept contact, not a point sample:
+            // a quick stroke can cross a whole guide between two ticks.
+            for (uint c = 0; c < touchCount; ++c) {
+                constant YPContact &touch = touches[c];
+                if (int(touch.pull.w) != kind) continue;
+                float3 p = anchor + offset;
+                float3 a = touch.previous.xyz, b = touch.center.xyz;
+                float r = touch.center.w;
+                float3 center = mix(a, b, ypNearest(p, a, b));
+                float falloff = 1.0f - smoothstep(0.18f * r, r, distance(p, center));
+                float attached = 0;
+                for (int k = 0; k < 4; ++k) {
+                    if (touch.guides[k] != int(guide)) continue;
+                    float arc = abs(float(j) * 0.2f - touch.along[k]);
+                    attached = sqrt(touch.weight[k]) * (1.0f - smoothstep(0.05f, 0.37f, arc));
+                }
+                // Taper onto neighboring guides within the same material.
+                // Fitted tissue, roots and unrelated guides receive no pull.
+                float w = max(attached, falloff * (touch.guides.x < 0 ? 0.55f : 0.17f));
+                float gain = w * touch.previous.w * mobility / mass;
+                if (gain <= 0) continue;
+                float stiffness = (kind == 1 ? 360.0f : 460.0f) * gain;
+                float friction = 20.0f * touch.velocity.w * gain;
+                float3 traction = stiffness * (touch.pull.xyz - offset)
+                                + friction * touch.velocity.xyz;
+                force += ypBound(traction, 16.0f * gain);
+                // Implicit damping of the added spring and friction. The
+                // original solver retains momentum and gravity on release.
+                damping += friction + dt * stiffness;
+            }
+        }
+        float3 v = (relative + dt * (force - k * offset)) / (1.0f + dt * (damping + dt * k));
+        predicted[i] = float4(anchor + ypBound(offset + dt * v, profile.w * mobility), mobility / mass);
+    }
+}
+
+// Rest-limited separation respects intentionally stacked cards. Inverse masses
+// split the projection, so a heavy accessory displaces a light lock more than
+// the lock displaces it. A fitted layer also transfers tangential motion.
+static float3 ypLink(uint i, int id, float3 p, float3 anchor, float shear, float contact,
+                     const device YPNode *nodes, const device float4 *q, constant float4x4 *bones,
+                     float inverseDt2) {
+    float3 a = nodes[id].rest.xyz, b = nodes[id+1].rest.xyz;
+    float t = ypNearest(nodes[i].rest.xyz, a, b);
+    float3 bind = nodes[i].rest.xyz - mix(a, b, t);
+    float3 target = (bones[nodes[id].binding.x] * float4(mix(a, b, t), 1)).xyz;
+    float3 correction = shear * (mix(q[id].xyz, q[id+1].xyz, t) - target - (p - anchor));
+    // The neighbouring strand supplies a material director across the
+    // strip. Limit twist around its longitudinal tangent as a unilateral
+    // compliant constraint. A single centreline cannot observe axial twist.
+    float4 twist = nodes[i].fit;
+    if (inverseDt2 > 0 && twist.w > 0 && twist.x == 0 &&
+        nodes[id].binding.x == nodes[i].binding.x && nodes[i].binding.y > 0) {
+        float4x4 basis = bones[nodes[id].binding.x];
+        float3 axis = (basis * float4(b - a, 0)).xyz;
+        float3 span = (basis * float4(bind, 0)).xyz;
+        float3 lateral = cross(axis, span);
+        if (dot(lateral, lateral) > 1e-11f) {
+            float3 tangent = normalize(lateral);
+            float3 width = normalize(cross(tangent, axis));
+            float3 across = p - mix(q[id].xyz, q[id+1].xyz, t);
+            float3 gradient = copysign(twist.y, dot(tangent, across)) * tangent - twist.z * width;
+            float error = max(0.0f, dot(gradient, across));
+            float mass = max(0.0f, q[id].w) * (1-t) * (1-t) + q[id+1].w * t * t;
+            float alpha = twist.w * inverseDt2;
+            correction -= gradient * (error * q[i].w / max(q[i].w + mass + alpha, 1e-7f));
+        }
+    }
+    float3 x = q[id].xyz, y = q[id+1].xyz;
+    float u = ypNearest(p, x, y);
+    float3 diff = p - mix(x, y, u);
+    float thickness = 0.5f * (nodes[i].shape.w + nodes[id].shape.w);
+    float gap = min(thickness, 0.97f * length(bind));
+    float d = length(diff);
+    if (contact > 0 && d < gap) {
+        float3 normal = d > 1e-7f ? diff / d : ypBound((anchor - target) * 1e7f, 1.0f);
+        float w = max(0.0f, q[id].w) * (1-u) * (1-u) + q[id+1].w * u * u;
+        correction += normal * (gap - d) * contact * q[i].w / max(1e-7f, q[i].w + w);
+    }
+    return correction;
+}
+
+// Signed clearance at the material point bonded to the continuous opposite
+// segment in bind space. An unsigned nearest distance alone will let two thin
+// panels swap sides in one frame. Each invocation only reads predictions.
+static float3 ypGarment(uint i, int id, float3 p, float3 anchor, float dt, bool contact,
+                        const device YPNode *nodes, const device float4 *q,
+                        constant float4x4 *bones) {
+    float3 a = nodes[id].rest.xyz, b = nodes[id+1].rest.xyz;
+    float t = ypNearest(nodes[i].rest.xyz, a, b);
+    float3 otherBind = mix(a, b, t);
+    float3 gap = nodes[i].rest.xyz - otherBind;
+    bool tissue = nodes[i].fit.x > 0;
+    uint region = tissue ? i : uint(id);
+    float4 fit = nodes[region].fit;
+    float4x4 pose = bones[nodes[region].binding.x];
+    uint root = (region / 6) * 6;
+    float3 axis = nodes[root+5].rest.xyz - nodes[root].rest.xyz;
+    float3 n = dot(gap,gap) > 1e-10f ? gap : (tissue ? -axis : axis);
+    n = (pose * float4(n, 0)).xyz;
+    n *= rsqrt(max(1e-12f, dot(n,n)));
+    float3 target = (bones[nodes[id].binding.x] * float4(otherBind,1)).xyz;
+    float3 other = mix(q[id].xyz, q[id+1].xyz, t);
+    float3 relative = (p - anchor) - (other - target);
+    float3 slip = relative - n * dot(relative,n);
+    float3 transfer = -slip * (fit.z * (140.0f * dt * dt) / (1 + 140.0f * dt * dt));
+    if (contact) {
+        float clearance = max(0.0f, min(length(gap), 0.006f) - fit.y);
+        float penetration = max(0.0f, clearance - dot(p - other,n));
+        transfer += n * penetration - ypBound(slip, fit.w * penetration);
+    }
+    float opposite = max(0.0f, q[id].w) * (1-t)*(1-t) + q[id+1].w * t*t;
+    return transfer * (q[i].w / max(1e-7f, q[i].w + opposite));
+}
+
+static float3 ypCollide(float3 p, float3 old, float3 anchor, constant YPCollider *bounds,
+                        const device float2 *radii, int count, int level, int sample, float friction) {
+    for (int c = 0; c < count; ++c) {
+        if (bounds[c].b.w > float(level)) continue;
+        float3 a = bounds[c].a.xyz, b = bounds[c].b.xyz;
+        float t = ypNearest(p, a, b);
+        float3 center = mix(a, b, t);
+        float3 diff = p - center;
+        float radius = radii[c][sample];
+        float3 oldCenter = mix(bounds[c].oldA.xyz, bounds[c].oldB.xyz, t);
+        float3 from = old - oldCenter;
+        float3 slip = diff - from;
+        float d2 = dot(diff, diff);
+        float3 n = float3(0);
+        float penetration = 0;
+        if (level >= 2 && sample == 0 && dot(from, diff) < 0 && dot(from, from) > radius * radius) {
+            // Continuous test against this moving capsule witness. If the
+            // point exited on the far side, project onto the entry plane.
+            float speed2 = dot(slip, slip);
+            float along = dot(from, slip);
+            float det = along * along - speed2 * (dot(from, from) - radius * radius);
+            if (det > 0 && speed2 > 1e-10f && speed2 < 0.04f) {
+                float hit = (-along - sqrt(det)) / speed2;
+                if (hit >= 0 && hit <= 1) {
+                    float3 first = from + hit * slip;
+                    n = first * rsqrt(max(dot(first, first), 1e-14f));
+                    penetration = max(0.0f, radius - dot(diff, n));
+                }
+            }
+        }
+        if (penetration == 0 && d2 < radius * radius) {
+            float d = sqrt(d2);
+            n = d > 1e-7f ? diff / d : ypBound((anchor - center) * 1e7f, 1.0f);
+            penetration = radius - d;
+        }
+        if (penetration > 0) {
+            p += penetration * n - ypBound(slip - n * dot(n, slip), friction * penetration);
+        }
+    }
+    return p;
+}
+
+// Limit swing around the authored segment tangent without flattening the curl.
+// Zero-length links have no angular degree of freedom.
+static float3 ypCone(float3 edge, float3 rest, float length0, float cosine, float stretch) {
+    if (length0 < 1e-7f) return rest;
+    float3 axis = rest / length0;
+    float d = length(edge);
+    float3 direction = d > 1e-7f ? edge / d : axis;
+    float along = dot(direction, axis);
+    if (along < cosine) {
+        float3 lateral = direction - along * axis;
+        direction = dot(lateral, lateral) > 1e-10f
+                  ? cosine * axis + sqrt(1.0f - cosine * cosine) * normalize(lateral) : axis;
+    }
+    return direction * clamp(d, length0 / stretch, length0 * stretch);
+}
+
+kernel void yunaGuideStepV3(const device YPNode *nodes [[buffer(0)]],
+                         const device float2 *radii [[buffer(1)]],
+                         constant float4x4 *bones [[buffer(2)]],
+                         constant YPCollider *bounds [[buffer(3)]],
+                         const device YPState *previous [[buffer(4)]],
+                         device YPState *next [[buffer(5)]],
+                         constant int4 &quality [[buffer(6)]],
+                         constant float4 &step [[buffer(7)]],
+                         constant uint &extent [[buffer(8)]],
+                         const device float4 *predicted [[buffer(9)]],
+                         uint guide [[thread_position_in_grid]]) {
+    if (guide >= extent) return;
+    const uint base = guide * 6;
+    if (predicted[base].w < 0) {
+        const bool rebase = predicted[base].w < -1.5f;
+        const float4x4 attachment = bones[nodes[base].binding.x];
+        for (uint i = base; i < base + 6; ++i) {
+            float3 anchor = (attachment * float4(nodes[i].rest.xyz, 1)).xyz;
+            float3 offset = rebase ? predicted[i].xyz - anchor : float3(0);
+            next[i].anchor = float4(anchor, 1);
+            next[i].offset = float4(ypBound(offset, nodes[i].response.w * nodes[i].rest.w), 0);
+            next[i].velocity = float4(0);
+        }
+        return;
+    }
+    const int kind = nodes[base].binding.y;
+    const bool hair = kind == 1, cloth = kind == 2;
+    const int detail = quality[kind];
+    const int iterations = min(int(step.y), 2 + 2 * detail);
+    const float dt = step.x;
+    const int count = int(step.z);
+    const float4x4 pose = bones[nodes[base].binding.x];
+    const float4 shape = nodes[base].shape;
+    const float4 fit = nodes[base].fit;
+    const float2 alpha = shape.xy / (dt * dt);
+    const float stretch = hair ? 1.035f : (cloth ? 1.06f : 1.10f);
+    float3 anchor[6], p[6];
+    float w[6], segment[6], radius[6];
+    float lambda[6] = {};
+    float3 bendLambda[6] = {};
+    for (int j = 0; j < 6; ++j) {
+        uint i = base + j;
+        anchor[j] = (pose * float4(nodes[i].rest.xyz, 1)).xyz;
+        segment[j] = j == 0 ? 0.0f : distance(anchor[j - 1], anchor[j]);
+        w[j] = predicted[i].w;
+        radius[j] = nodes[i].rest.w * nodes[i].response.w;
+        p[j] = predicted[i].xyz;
+        if (w[j] <= 0) continue;
+        float3 correction = float3(0);
+        int peers = min(4, min(detail, quality.w) + 1);
+        float shear = (cloth ? 66.0f : (hair ? 6.0f : 26.0f)) * dt * dt / float(peers);
+        for (int n = 0; n < peers; ++n) {
+            int id = nodes[i].neighbors[n];
+            if (id < 0) break;
+            correction += ypLink(i, id, p[j], anchor[j], shear,
+                                 quality.w >= 2 ? 0.78f : 0.0f, nodes, predicted, bones,
+                                 n == 0 && detail >= 2 ? 1.0f / (dt * dt) : 0.0f);
+        }
+        int layer = nodes[i].binding.z;
+        if (layer >= 0) {
+            bool fitted = !hair && nodes[layer].binding.y != 1;
+            float support = fitted ? (cloth ? 190.0f : 80.0f) * dt * dt : 0.0f;
+            correction += ypLink(i, layer, p[j], anchor[j], support,
+                                 quality.w > 0 ? 0.95f : 0.0f, nodes, predicted, bones, 0.0f);
+        }
+        int panel = nodes[i].binding.w;
+        if (panel >= 0) {
+            correction += ypGarment(i, panel, p[j], anchor[j], dt, quality.w > 0, nodes, predicted, bones);
+        }
+        p[j] += ypBound(correction, 0.012f);
+    }
+
+    float3 axial = anchor[5] - anchor[0];
+    axial *= rsqrt(max(1e-12f, dot(axial, axial)));
+    // Normalized cross-sectional area A(s) = 1 - s² for a half ellipsoid.
+    // V/A0 = sum A(midpoint_j) * dot(p[j]-p[j-1], axial). Its gradients
+    // telescope to the adjacent area differences; the root is immovable.
+    constexpr float areaGradient[6] = {-0.99f, 0.08f, 0.16f, 0.24f, 0.32f, 0.19f};
+    float volumeLambda = 0, bulkAlpha = max(0.0f, fit.x) / (dt * dt);
+    float invMass = bulkAlpha;
+    if (fit.x > 0) {
+        for (int j = 1; j < 6; ++j) invMass += w[j] * areaGradient[j] * areaGradient[j];
+    }
+
+    // XPBD length and discrete curvature multipliers persist through every
+    // iteration of this substep. Alternating sweep direction reduces tip bias.
+    for (int pass = 0; pass < iterations; ++pass) {
+        for (int j = 1; j < 5; ++j) {
+            float3 curvature = (p[j-1] - anchor[j-1]) - 2.0f * (p[j] - anchor[j]) + (p[j+1] - anchor[j+1]);
+            float3 dl = -(curvature + alpha.y * bendLambda[j]) / (w[j-1] + 4*w[j] + w[j+1] + alpha.y);
+            bendLambda[j] += dl;
+            p[j-1] += w[j-1] * dl;
+            p[j] -= 2.0f * w[j] * dl;
+            p[j+1] += w[j+1] * dl;
+        }
+        for (int k = 1; k < 6; ++k) {
+            int j = (pass & 1) ? 6-k : k;
+            float3 edge = p[j] - p[j-1];
+            float len = length(edge);
+            if (len < 1e-7f) continue;
+            float dl = (segment[j] - len - alpha.x * lambda[j]) / (w[j-1] + w[j] + alpha.x);
+            lambda[j] += dl;
+            float3 change = edge * (dl / len);
+            p[j-1] -= w[j-1] * change;
+            p[j] += w[j] * change;
+        }
+        if (fit.x > 0) {
+            // Couple deep compression to surface expansion instead of
+            // eliminating all normal motion. The multiplier accumulates
+            // over iterations, and is restarted each physical substep.
+            float error = 0;
+            for (int j = 1; j < 6; ++j) {
+                float3 d = p[j] - anchor[j];
+                float normal = dot(d, axial);
+                // Attachment stops inward travel before crossing the chest
+                // wall. A fitted, shared skin/cloth surface limits extension.
+                float limit = mix(radius[j], min(radius[j], fit.y), fit.z);
+                float constrained = clamp(normal, -0.50f * radius[j], limit);
+                p[j] += axial * (constrained - normal);
+                float squeeze = max(0.0f, normal - limit);
+                p[j] -= ypBound(d - axial * normal, squeeze * fit.w * fit.z);
+                error += areaGradient[j] * constrained;
+            }
+            float dl = -(error + bulkAlpha * volumeLambda) / max(1e-9f, invMass);
+            volumeLambda += dl;
+            for (int j = 1; j < 6; ++j) p[j] += axial * (w[j] * areaGradient[j] * dl);
+        }
+        if (quality.w > 0 && (pass == iterations-1 || (quality.w == 3 && pass == iterations/2-1))) {
+            for (int j = 1; j < 6; ++j) {
+                if (w[j] == 0) continue;
+                uint i = base + j;
+                float3 old = previous[i].anchor.xyz + previous[i].offset.xyz;
+                if (quality.w == 3 && segment[j] > 0.04f) {
+                    float3 mid = 0.5f * (p[j-1] + p[j]);
+                    float3 bindMid = 0.5f * (anchor[j-1] + anchor[j]);
+                    float3 hit = ypCollide(mid, mid, bindMid, bounds, radii + i * count, count, quality.w, 1, 0);
+                    float3 push = 2.0f * (hit - mid) / (w[j-1] + w[j]);
+                    p[j-1] += w[j-1] * push;
+                    p[j] += w[j] * push;
+                }
+                p[j] = ypCollide(p[j], old, anchor[j], bounds, radii + i * count, count,
+                                 quality.w, 0, cloth ? 0.35f : 0.18f);
+            }
+        }
+    }
+
+    // Final hard safety limits are independent of the number of iterations.
+    // Standard fitted guides retain the original in-plane-only attachment.
+    for (int j = 0; j < 6; ++j) {
+        uint i = base + j;
+        if (j > 0 && w[j] > 0) {
+            p[j] = p[j-1] + ypCone(p[j] - p[j-1], anchor[j] - anchor[j-1], segment[j], shape.z, stretch);
+        }
+        float3 displacement = p[j] - anchor[j];
+        if (kind == 0) {
+            float along = dot(displacement, axial);
+            float limit = mix(radius[j], min(radius[j], fit.y), fit.z);
+            float depth = fit.x > 0 ? clamp(along, -0.50f * radius[j], limit) : 0.0f;
+            displacement += axial * (depth - along);
+        }
+        displacement = ypBound(displacement, radius[j]);
+        p[j] = anchor[j] + displacement;
+        // Difference offsets in their own scale. Subtracting two large
+        // world positions after adding a sub-millimetre correction jitters.
+        float3 travel = anchor[j] - previous[i].anchor.xyz;
+        // Limit only the local correction. Clamping absolute speed discards
+        // part of the skeletal velocity, which appears as a new impulse on
+        // the next tick even if the attachment is translating uniformly.
+        float3 localVelocity = (displacement - previous[i].offset.xyz) / dt;
+        float3 velocity = travel / dt + ypBound(localVelocity, 3.0f);
+        next[i].anchor = float4(anchor[j], 1);
+        next[i].offset = float4(displacement, 0);
+        next[i].velocity = float4(velocity, 0);
+    }
+}
+
+static float3 ypLocalBend(float4x4 pose, float3 offset) {
+    // The palettes contain rigid skinning transforms. Translation belongs
+    // to the posed rest vertex, never to its displacement vector.
+    return float3(dot(pose[0].xyz, offset), dot(pose[1].xyz, offset), dot(pose[2].xyz, offset));
+}
+
+kernel void yunaGuideSampleV3(const device YPState *before [[buffer(0)]],
+                           const device YPState *after [[buffer(1)]],
+                           device float4 *offsets [[buffer(2)]],
+                           constant float4x4 *oldPose [[buffer(3)]],
+                           constant float4x4 *newPose [[buffer(4)]],
+                           constant float4x4 *display [[buffer(5)]],
+                           const device YPNode *nodes [[buffer(7)]],
+                           constant float &blend [[buffer(6)]],
+                           constant uint &extent [[buffer(8)]], uint i [[thread_position_in_grid]]) {
+    if (i >= extent) return;
+    int bone = nodes[i].binding.x;
+    float3 a = ypLocalBend(oldPose[bone], before[i].offset.xyz);
+    float3 b = ypLocalBend(newPose[bone], after[i].offset.xyz);
+    offsets[i] = float4((display[bone] * float4(mix(a, b, blend), 0)).xyz, 0);
+
+}

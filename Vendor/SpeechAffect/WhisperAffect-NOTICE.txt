@@ -1,0 +1,48 @@
+WhisperAffect — on-device speech emotion recognition
+
+This app includes a modified Core ML export of Flocksserver's
+whisper-tiny-de-emodb-emotion-classification. Licensed under Apache 2.0
+(WhisperAffect-LICENSE.txt).
+https://huggingface.co/Flocksserver/whisper-tiny-de-emodb-emotion-classification
+Revision 9ef7014f7dd73c363ac24887233cb3ff30bcbd3c
+Original model.safetensors SHA256
+0a6191977ba4002b3d8c787e1805cf846661bda078a4cdfc4b3ff84c9cca5576
+
+Modifications by Xythera: converted the classifier to Core ML and included
+a fixed 3-second input front end with zero padding, a 400-point Hann STFT,
+160-sample hop and 80 Slaney log-mel filters. The output includes softmax.
+No additional training. The seven scores, in order, represent anger, boredom,
+disgust, fear, happiness, sadness and neutral. These labels are estimates
+from acted German speech. They are not verified measures of mental state.
+
+Fine-tuning dataset: Berlin Database of Emotional Speech (EmoDB), Felix
+Burkhardt, Astrid Paeschke, Miriam Rolfes, Walter Sendlmeier, Benjamin Weiss.
+https://audeering.github.io/datasets/datasets/emodb.html
+https://creativecommons.org/publicdomain/zero/1.0/
+No recordings are included.
+
+Base model: OpenAI Whisper Tiny
+https://huggingface.co/openai/whisper-tiny
+https://github.com/openai/whisper
+
+MIT License
+
+Copyright (c) 2022 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
